@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pocket Worlds Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: playful storybook, for kids and the parents buying the book
+   IDEA: a pop-up book — flat printed page, then a little world rises out of it
+   PICTURE: the live low-poly 3D diorama itself, filling the screen
+   COLOUR and TYPE: storybook plum ground, sunflower accent, each world brings its own sky; Baloo 2 + Nunito
+   LAYOUT: phone-first app: shelf → scan → load → world with HUD over the 3D stage */
+:root{color-scheme:light dark;--bg:light-dark(#f5f1ff,#150e29);--ink:light-dark(#22173f,#f3eeff);--card:light-dark(#fff,#221842);--line:light-dark(#ddd3f3,#3a2d63);--muted:light-dark(#655987,#b9add8);--plum:#2b1b4d;--sun:#ffc93c;--hot:#ff5a5f}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow:hidden}
+h1,h2,h3{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+button,label.btn{font:inherit;cursor:pointer}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--sun);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<div id="app">
+<style>
+#app{height:100dvh;display:flex;flex-direction:column}
+.bar{display:flex;align-items:center;gap:10px;padding:10px max(3vw,12px);background:var(--plum);color:#fff;z-index:5}
+.brand{display:flex;align-items:center;gap:8px;font:800 20px "Baloo 2",sans-serif;flex:1;white-space:nowrap}
+.icon[hidden]{display:none}.icon{width:44px;height:44px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;display:grid;place-items:center}
+.pill{min-height:44px;border:0;border-radius:22px;padding:0 14px;background:var(--sun);color:var(--plum);font-weight:800;white-space:nowrap}
+.screen{display:none;flex:1;min-height:0;position:relative}.screen.on{display:flex;flex-direction:column}
+</style>
+<header class="bar">
+ <button id="back" class="icon" aria-label="Back to bookshelf" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+ <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32"><path d="M3 22l13 6 13-6-13-6z" fill="#ffc93c"/><path d="M16 4l7 11H9z" fill="#ff5a5f"/><circle cx="16" cy="11" r="2.4" fill="#fff"/></svg>Pocket Worlds</div>
+ <button id="stickBtn" class="pill">Stickers <span id="stickCount">0/18</span></button>
+</header>
+
+<section id="shelf" class="screen on">
+<style>
+#shelf{overflow-y:auto;padding:clamp(20px,4vw,48px) max(5vw,16px) 28px;gap:22px}
+.hero h1{font-size:clamp(32px,6vw,52px);color:var(--ink)}.hero h1 span{color:var(--hot)}
+.hero p{margin:10px 0 0;color:var(--muted);max-width:58ch}
+.books{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,2.5vw,24px);max-width:900px}
+.book{border:0;padding:0;background:none;text-align:left;color:inherit}
+.cover{aspect-ratio:3/4;border-radius:6px 14px 14px 6px;position:relative;overflow:hidden;box-shadow:inset 8px 0 0 #0003,0 10px 24px #2b1b4d40;padding:10px;display:flex;flex-direction:column;color:#fff;transition:transform .2s}
+.book:hover .cover{transform:translateY(-4px) rotate(-1deg)}
+.cover small{font-weight:800;opacity:.85;font-size:12px}
+.cover b{font:800 clamp(17px,3.4vw,28px)/1 "Baloo 2",sans-serif}
+.cover svg.emb{position:absolute;left:8%;right:8%;bottom:14%;width:84%;height:auto}
+.cover img.emb{position:absolute;left:6%;right:6%;bottom:20%;width:88%;height:52%;object-fit:cover;border-radius:6px;border:3px solid #fff8}
+.cover .qr{position:absolute;right:8px;bottom:8px;width:30%;background:#fff;padding:3px;border-radius:4px}
+.book>span{display:block;margin-top:8px;font-weight:800;font-size:14px}
+.book>em{display:block;color:var(--muted);font-style:normal;font-size:13px}
+.how{display:flex;gap:10px;flex-wrap:wrap;max-width:900px;padding:0;margin:0;list-style:none}
+.how li{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;font-size:14px;flex:1 1 180px}
+.how b{color:var(--hot)}
+.note{font-size:13px;color:var(--muted);margin:0}
+</style>
+<div class="hero"><h1>Open the book. Scan the page. <span>Step inside.</span></h1>
+<p>Each printed page has a QR code. Scan it and the scene on the page becomes a little 3D world you can spin, explore and fill your sticker book from.</p></div>
+<div class="books" id="books"></div>
+<ul class="how"><li><b>Scan & Play</b> — explore the world full-screen, tap creatures to meet them.</li><li><b>Live AR</b> — the world sits on top of your real book page through the camera.</li><li><b>Sticker book</b> — every creature met and treasure found is saved.</li></ul>
+<p class="note">Demo: tap a book to simulate scanning its QR code. Books, pages and creatures are sample content.</p>
+</section>
+
+<section id="scan" class="screen">
+<style>
+#scan{align-items:center;justify-content:center;gap:18px;padding:20px;background:#0f0a1f;color:#fff}
+.vf{position:relative;width:min(80vw,340px);aspect-ratio:3/4;border-radius:18px;overflow:hidden}
+.ppage{position:absolute;inset:0;background:#fbf8f1;color:#2b1b4d;padding:14px;display:flex;flex-direction:column;gap:8px;transform:perspective(700px) rotateX(18deg) scale(.92)}
+.ppage .ill{flex:1;border-radius:8px;position:relative;overflow:hidden}
+.ppage .ill svg{position:absolute;inset:12% 8% auto;width:84%}
+.ppage p{margin:0;font-size:12px;line-height:1.4}
+.ppage .row{display:flex;justify-content:space-between;align-items:end;font-size:12px;font-weight:800}
+.ppage .qr{width:64px;outline:6px solid #fff}
+.ppage.real{padding:0}.ppage.real img{width:100%;height:100%;object-fit:cover}
+.vf::after{content:"";position:absolute;left:6%;right:6%;height:3px;background:var(--sun);box-shadow:0 0 18px 4px #ffc93caa;animation:sl 1.4s ease-in-out infinite alternate;top:10%}
+@keyframes sl{to{top:88%}}
+.vf i{position:absolute;width:38px;height:38px;border:4px solid var(--sun)}
+.vf i:nth-of-type(1){top:8px;left:8px;border-right:0;border-bottom:0}.vf i:nth-of-type(2){top:8px;right:8px;border-left:0;border-bottom:0}
+.vf i:nth-of-type(3){bottom:8px;left:8px;border-right:0;border-top:0}.vf i:nth-of-type(4){bottom:8px;right:8px;border-left:0;border-top:0}
+#scanMsg{font-weight:800;min-height:1.5em;text-align:center}
+#scanMsg.ok{color:var(--sun)}
+</style>
+<div class="vf"><div class="ppage" id="scanPage"></div><i></i><i></i><i></i><i></i></div>
+<p id="scanMsg" aria-live="polite">Hold the QR code inside the frame…</p>
+</section>
+
+<section id="load" class="screen">
+<style>
+#load{align-items:center;justify-content:center;gap:14px;padding:24px;background:var(--plum);color:#fff;text-align:center}
+#load h2{font-size:clamp(30px,6vw,46px)}
+#load small{color:#cfc4ee;font-weight:700}
+.prog{width:min(80vw,360px);height:14px;border-radius:7px;background:#ffffff26;overflow:hidden}
+.prog i{display:block;height:100%;width:0;background:var(--sun);border-radius:7px;transition:width .25s}
+#loadStep{margin:0;color:#e7defd;min-height:1.5em}
+</style>
+<small id="loadBook"></small><h2 id="loadTitle">Loading</h2>
+<div class="prog" role="progressbar" aria-label="Building world"><i id="progBar"></i></div>
+<p id="loadStep" aria-live="polite"></p>
+</section>
+
+<section id="world" class="screen">
+<style>
+#stage{position:absolute;inset:0;overflow:hidden;transition:background .4s}
+#stage>*{position:absolute;inset:0;width:100%;height:100%}
+#cv{touch-action:none;display:block}
+#cam,#photo{object-fit:cover;display:none}
+#paper{display:none;background:repeating-linear-gradient(#0000 0 31px,#d9d0bf 31px 32px),#f7f2e6;align-items:flex-end;justify-content:space-between;padding:20px;color:#6b5e48;font:700 14px Nunito,sans-serif}
+#stage.ar.cam #cam,#stage.ar.photo #photo,#stage.ar.paper #paper{display:flex}
+.hud{position:absolute;left:0;right:0;display:flex;gap:8px;padding:10px max(3vw,10px);pointer-events:none;align-items:flex-start;flex-wrap:wrap}
+.hud>*{pointer-events:auto}.hud.top{top:0}.hud.bottom{bottom:0;align-items:flex-end}
+.glass{background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:16px;box-shadow:0 6px 20px #0002}
+.where{padding:6px 12px;flex:1 1 150px}.where b{display:block;font:800 18px/1.1 "Baloo 2",sans-serif}.where span{font-size:13px;color:var(--muted)}
+.seg{display:flex;padding:4px;gap:4px}
+.seg button{min-height:40px;border:0;border-radius:12px;padding:0 12px;background:none;color:var(--ink);font-weight:800;white-space:nowrap}
+.seg button.on{background:var(--plum);color:#fff}
+.quest{padding:10px 12px;flex:1 1 220px;max-width:420px;font-size:14px}
+.qrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:center;margin:2px 0}
+.qrow .bar2{height:8px;border-radius:4px;background:var(--line);overflow:hidden}.qrow .bar2 i{display:block;height:100%;background:var(--hot);transition:width .4s}
+.qrow b{white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chips span{font-size:12px;padding:1px 8px;border-radius:10px;background:var(--line);color:var(--muted)}.chips span.got{background:var(--sun);color:var(--plum);font-weight:800}
+.btn{min-height:44px;border:0;border-radius:14px;padding:0 16px;background:var(--sun);color:var(--plum);font-weight:800;display:inline-flex;align-items:center}
+.arnote{position:absolute;top:132px;left:50%;transform:translateX(-50%);width:min(92%,430px);padding:10px 12px;font-size:13px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.arnote p{margin:0;flex:1 1 200px}
+.card{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);width:min(94%,440px);padding:16px 18px 18px;z-index:3;animation:up .25s ease-out}
+@keyframes up{from{transform:translate(-50%,20px);opacity:0}}
+.card small{font-weight:800;color:var(--hot);text-transform:none}
+.card h3{font-size:26px;margin:2px 0 6px}.card p{margin:0}
+.card .x{position:absolute;top:8px;right:8px;width:44px;height:44px;border:0;background:none;color:var(--muted);font-size:26px}
+#toast{position:absolute;top:136px;left:50%;transform:translate(-50%,-20px);background:var(--plum);color:#fff;padding:10px 16px;border-radius:22px;font-weight:800;opacity:0;transition:.3s;pointer-events:none;white-space:nowrap;z-index:4}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+.hbtns{display:flex;gap:8px;flex-wrap:wrap}
+.btn.hot{background:var(--hot);color:#fff}.btn.dark{background:var(--plum);color:#fff}
+.stats{display:grid;gap:4px;margin-top:8px;font-size:13px}
+.stat{display:grid;grid-template-columns:5.2em minmax(0,1fr);gap:8px;align-items:center}
+.stat i{display:block;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.stat i b{display:block;height:100%;transition:width .3s}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.acts:empty,.stats:empty{display:none}
+#err{position:absolute;left:8px;right:8px;top:70px;z-index:9;background:#b00020;color:#fff;padding:10px 12px;border-radius:12px;font:13px/1.4 monospace;white-space:pre-wrap}
+#hudB[hidden]{display:none}
+
+</style>
+<div id="stage"><video id="cam" playsinline muted autoplay></video><img id="photo" alt="Your book page"><div id="paper"><span id="paperL"></span><span id="paperR"></span></div><canvas id="cv" aria-label="3D world: drag to turn, pinch to zoom, tap creatures"></canvas></div>
+<div class="hud top">
+ <div class="where glass"><b id="wTitle"></b><span id="wPage"></span></div>
+ <div class="seg glass" role="group" aria-label="Mode"><button data-m="play" class="on">Scan & Play</button><button data-m="ar">Live AR</button></div>
+</div>
+<div id="arNote" class="arnote glass" hidden><p id="arMsg"></p><label class="btn">Use a photo of the page<input type="file" accept="image/*" capture="environment" id="photoIn" hidden></label></div>
+<div class="hud bottom" id="hudB"><div class="quest glass" id="quest"></div><div class="hbtns"><button id="addBtn" class="btn hot">+ Add creature</button><button id="pageBtn" class="btn">Book page</button><button id="hint" class="btn">Hint</button></div></div>
+<div id="card" class="card glass" hidden role="dialog" aria-live="polite"><button class="x" id="cardX" aria-label="Close">×</button><small id="cKind"></small><h3 id="cName"></h3><p id="cFact"></p><div id="cStats" class="stats"></div><div id="cActs" class="acts"></div></div>
+<div id="ctl" hidden>
+<style>
+#ctl{position:absolute;inset:auto 0 0 0;padding:12px max(3vw,12px);display:flex;justify-content:space-between;align-items:flex-end;gap:10px;pointer-events:none}
+#ctl>*{pointer-events:auto}
+.joy{width:132px;height:132px;border-radius:50%;position:relative;touch-action:none;flex:none;background:radial-gradient(circle,#ffffff33,#ffffff14);border:2px solid #ffffff66;backdrop-filter:blur(6px)}
+.joy i{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;background:var(--sun);box-shadow:0 4px 12px #0005}
+.cside{display:flex;flex-direction:column;gap:8px;align-items:flex-end}
+.cinfo{padding:8px 12px;min-width:170px}.cinfo b{font:800 18px/1.1 "Baloo 2",sans-serif;display:block}
+.cbtns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.cbtns button{min-width:84px}
+</style>
+<div class="joy" id="joy" aria-label="Move joystick"><i id="knob"></i></div>
+<div class="cside"><div class="cinfo glass"><b id="ctlName"></b><div class="stats" id="ctlStats"></div></div>
+<div class="cbtns"><button class="btn" id="cRoar">Roar</button><button class="btn" id="cFeed">Feed</button><button class="btn" id="cJump">Jump</button><button class="btn dark" id="cDone">Done</button></div></div>
+</div>
+<div id="make" class="sheet glass" hidden role="dialog" aria-label="Add a creature">
+<style>
+.sheet{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);width:min(96%,480px);max-height:calc(100% - 90px);overflow:auto;padding:16px 18px 18px;z-index:6;animation:up .25s ease-out}
+.sheet h3{font-size:26px}.mhead{display:flex;justify-content:space-between;align-items:center}
+.lbl{display:block;font-weight:800;font-size:14px;margin:12px 0 6px}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}
+.kinds button{min-height:44px;border-radius:14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);padding:0 12px;font-weight:800}
+.kinds button.on{border-color:var(--plum);background:var(--plum);color:#fff}
+.sw{display:flex;flex-wrap:wrap;gap:8px}
+.sw button{width:40px;height:40px;border-radius:50%;border:3px solid #0000;box-shadow:inset 0 0 0 1px #0003}
+.sw button.on{border-color:var(--ink)}
+#mkName{width:100%;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:16px Nunito,sans-serif;padding:0 12px}
+.mrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.link{background:none;border:0;color:var(--muted);text-decoration:underline;min-height:44px}
+.prev{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--muted)}
+.prev i{width:28px;height:28px;border-radius:50%;flex:none}
+</style>
+<div class="mhead"><h3>Add a creature</h3><button class="x" id="makeX" aria-label="Close">×</button></div>
+<span class="lbl">Type</span><div class="kinds" id="mkKind"></div>
+<span class="lbl">Colour</span><div class="sw" id="mkCol"></div>
+<span class="lbl">Pattern</span><div class="sw" id="mkAcc"></div>
+<label class="lbl" for="mkName">Name</label><input id="mkName" maxlength="14" autocomplete="off" placeholder="Give it a name">
+<div class="prev" id="mkPrev"></div>
+<div class="mrow"><button class="btn hot" id="mkGo">Drop it on the page</button><button class="link" id="mkClear">Remove my creatures</button></div>
+</div>
+<div id="err" hidden></div>
+<div id="pageView" hidden>
+<style>
+#pageView{position:absolute;inset:0;z-index:8;background:#0f0a1fe6;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px;overflow:auto}
+#pvImg{width:min(100%,520px);height:auto;border-radius:6px;box-shadow:0 12px 40px #0008;background:#fbf6ea}
+.pvb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}.pvb a{text-decoration:none}
+#pageView p{color:#e7defd;margin:0;font-size:14px;text-align:center;max-width:46ch}
+</style>
+<img id="pvImg" alt="The printed book page for this world">
+<div class="pvb"><a id="pvSave" class="btn hot" download="pocket-worlds-page.jpg">Save page image</a><button class="btn dark" id="pvX">Back to the world</button></div>
+<p>This is the printed page. Its QR code opens this exact world. If saving is blocked here, press and hold the picture.</p>
+</div>
+<div id="toast"></div>
+</section>
+</div>
+
+<div id="stick" hidden>
+<style>
+#stick{position:fixed;inset:0;background:#0f0a1fcc;z-index:10;display:grid;place-items:center;padding:16px}
+#stick[hidden]{display:none}
+.sbox{width:min(100%,620px);max-height:90dvh;overflow:auto;padding:20px;border-radius:20px;background:var(--card);border:1px solid var(--line)}
+.sbox h2{font-size:32px}.sbox h3{font-size:20px;margin:18px 0 8px}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.st{border-radius:14px;padding:10px 6px;text-align:center;font-size:13px;font-weight:800;background:var(--bg);border:2px dashed var(--line);color:var(--muted)}
+.st i{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 6px;border-radius:50%;background:var(--line);font:800 20px "Baloo 2";font-style:normal}
+.st.got{border:2px solid var(--sun);color:var(--ink)}.st.got i{background:var(--c);color:#fff}
+.reset{background:none;border:0;color:var(--muted);text-decoration:underline;min-height:44px;margin-top:12px}
+</style>
+<div class="sbox" role="dialog" aria-label="Sticker book"><div class="shead"><h2>Sticker book</h2><button class="pill" id="stickX">Done</button></div><div id="stickBody"></div><button class="reset" id="reset">Reset saved progress</button></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/meshopt_decoder.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const frame=()=>new Promise(r=>requestAnimationFrame(()=>r()));
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+/* show any runtime error on screen so it can be reported exactly */
+const showErr=m=>{const e=$('#err');if(!e)return;e.hidden=false;e.textContent='Error: '+m};
+addEventListener('error',e=>showErr(e.message+(e.lineno?' (line '+e.lineno+')':'')));
+addEventListener('unhandledrejection',e=>showErr(String(e.reason&&e.reason.message||e.reason)));
+
+/* ---------- saved progress ---------- */
+let S={met:{},found:{},custom:{}};
+try{const j=JSON.parse(localStorage.getItem('pw-progress')||'null');if(j&&j.met&&j.found)S=Object.assign({custom:{}},j)}catch(e){}
+const save=()=>{try{localStorage.setItem('pw-progress',JSON.stringify(S))}catch(e){}};
+
+/* ---------- book data ---------- */
+const EMB={
+ dino:'<svg class="emb" viewBox="0 0 100 70"><path d="M8 66L40 14 72 66z" fill="#5a4640"/><path d="M33 26l7-12 7 12-4-2-3 5-3-5z" fill="#ff7a2a"/><circle cx="82" cy="16" r="9" fill="#ffd166"/><path d="M58 66c2-10 8-16 18-16 6 0 9-4 14-8-1 6-3 10-8 12l4 12z" fill="#2c3440"/></svg>',
+ village:'<svg class="emb" viewBox="0 0 100 70"><path d="M14 66V36l18-16 18 16v30z" fill="#f3e7d3"/><path d="M8 38l24-22 24 22z" fill="#6b7fa6"/><path d="M54 66V44l14-12 14 12v22z" fill="#efd9c7"/><path d="M50 46l18-16 18 16z" fill="#c45a3f"/><circle cx="90" cy="40" r="8" fill="#7cc45a"/><rect x="27" y="50" width="10" height="16" fill="#7a4a2a"/></svg>',
+ reef:'<svg class="emb" viewBox="0 0 100 70"><path d="M30 66V56h40v10zM36 56v-9h28v9zM42 47v-8h16v8z" fill="#b08458"/><path d="M14 28c8-9 20-9 28 0-8 9-20 9-28 0zM42 28l8-7v14z" fill="#ffd23a"/><circle cx="76" cy="18" r="3" fill="#bfe9ff"/><circle cx="82" cy="9" r="2" fill="#bfe9ff"/><path d="M80 66c-2-12 4-18 2-26M88 66c2-10-2-16 0-22" stroke="#3fbf6a" stroke-width="4" fill="none"/></svg>'
+};
+const BOOKS={
+ dino:{title:'Dino Island',vol:'Book 1',page:4,pageName:'The Lava Valley',c:'#2f8f5b',c2:'#f06a2a',
+  paper:['#e4f6d8','#a8d9a2'],sky:'radial-gradient(120% 90% at 50% 30%,#dcf3cf,#8cc79a)',text:'Deep in the valley the ground is warm. Something is stomping behind the palm trees…'},
+ village:{title:'Little Village',vol:'Book 2',page:7,pageName:'Market Morning',c:'#5f4bb6',c2:'#e5884a',
+  paper:['#e9e2fb','#c4b6ef'],sky:'radial-gradient(40% 50% at 8% 60%,#2aa6a8aa,#0000),radial-gradient(40% 50% at 95% 60%,#8a4fd1aa,#0000),#14111d',text:'The market opens at sunrise. The baker is busy, the chickens are loose, and someone has lost a key.'},
+ reef:{title:'Sunken Temple',vol:'Book 3',page:12,pageName:'The Coral Steps',c:'#1f6fb0',c2:'#18b3a6',
+  paper:['#cdeafb','#5ea6dd'],sky:'radial-gradient(120% 90% at 50% 10%,#2b7fc4,#082a4f)',text:'Under the waves an old temple sleeps. The turtles know where the treasure is hidden.'}
+};
+const ITEMS={
+ dino:[['trex','c','T. rex','T. rex had teeth up to 30 cm long, roots included — longer than a banana.'],
+  ['stego','c','Stegosaurus','The big plates on its back may have helped it show off and warm up in the sun.'],
+  ['ptero','c','Pterosaur','Pterosaurs were not dinosaurs! They were flying reptiles — close cousins of the dinosaurs.'],
+  ['nest','f','Egg nest','Some dinosaurs sat on their nests to keep the eggs safe, just like birds do today.'],
+  ['amber','f','Amber stone','Amber is fossilised tree sap. Sometimes it holds tiny insects from millions of years ago.'],
+  ['fossil','f','Shell fossil','This spiral shell is an ammonite. Ammonites swam in the oceans while dinosaurs walked on land.']],
+ village:[['baker','c','Bridie the baker','In many old villages everyone baked their bread in one big shared oven.'],
+  ['hen','c','Chickens','Chickens are distant cousins of the dinosaurs — all birds are!'],
+  ['cat','c','Roof cat','Cats can sleep for more than half the day. This one has the warmest spot in the village.'],
+  ['key','f','Lost key','You found the key to the bakery door. Bridie will be delighted.'],
+  ['apple','f','Golden apple','A golden apple, hidden by the trees. Only sharp eyes find this one.'],
+  ['bottle','f','Message in a bottle','It floated down the river. The note inside says: "Meet me at the Sunken Temple."']],
+ reef:[['turtle','c','Sea turtle','Resting sea turtles can hold their breath for hours.'],
+  ['shark','c','Reef shark','Sharks have been around for more than 400 million years — before there were trees!'],
+  ['crab','c','Crab','Crabs walk sideways because of the way their legs bend.'],
+  ['pearl','f','Pearl','A pearl grows when an oyster coats a tiny grain in layer after layer of shiny nacre.'],
+  ['idol','f','Golden idol','The temple\'s golden guardian. Someone placed it here long, long ago.'],
+  ['chest','f','Treasure chest','Gold coins! The chest has been waiting at the bottom of the sea for you.']]
+};
+/* creature types: body plan, diet, sounds, default colours. h = target height when a .glb model is used */
+const KINDS={
+ trex:{label:'T. rex',diet:'meat',say:'ROAR!',biped:1,leg:.95,body:[.85,.5,.42],y:1.3,tilt:.22,neck:[2,.42,.85,.27],head:[.62,.34,.3],jaw:1,tail:[6,1.7,.32,.06],arms:1,stripes:1,speed:1.15,s:1,pitch:.65,h:2.1,col:'#3d6b4f',acc:'#d8b04a',fact:'T. rex had teeth up to 30 cm long, roots included — longer than a banana.'},
+ raptor:{label:'Raptor',diet:'meat',say:'Screech!',biped:1,leg:.62,body:[.55,.27,.23],y:.8,tilt:.1,neck:[3,.42,1.05,.12],head:[.42,.17,.15],jaw:1,tail:[7,1.25,.16,-.04],arms:1,stripes:1,crest:1,speed:1.9,s:1.1,pitch:1.6,h:1.2,col:'#c77a3a',acc:'#5a3a8a',fact:'Real Velociraptors were about the size of a turkey, and they had feathers.'},
+ stego:{label:'Stegosaurus',diet:'plant',say:'Grumble!',leg:.55,front:.48,body:[.95,.56,.48],y:.95,tilt:-.08,neck:[2,.38,-.35,.17],head:[.36,.18,.18],tail:[6,1.3,.26,-.04],plates:1,spikes:1,speed:.75,s:.98,pitch:.9,h:1.6,col:'#c8336b',acc:'#ff8a3d',fact:'The big plates on its back may have helped it show off and warm up in the sun.'},
+ trike:{label:'Triceratops',diet:'plant',say:'Snort!',leg:.52,body:[.9,.55,.55],y:.88,tilt:0,neck:[1,.22,.15,.3],head:[.55,.34,.34],frill:1,horns:1,tail:[4,.9,.28,-.05],speed:.85,s:1,pitch:.8,h:1.45,col:'#4f7fd0',acc:'#ffd23a',fact:'Triceratops had one of the biggest skulls of any land animal — horns and frill together could be over 2 metres long.'},
+ brachio:{label:'Apatosaurus',diet:'plant',say:'Hooonk!',leg:.95,front:1.15,body:[.85,.55,.5],y:1.5,tilt:.18,neck:[7,2,1.2,.19],head:[.32,.17,.16],tail:[6,1.4,.25,-.02],speed:.7,s:.92,pitch:.45,h:3.3,col:'#8a9a5b',acc:'#d9c27a',fact:'Apatosaurus was one of the longest animals ever to walk on land — over 20 metres from nose to tail.'},
+ para:{label:'Parasaurolophus',diet:'plant',say:'Toot-toot!',leg:.6,front:.42,body:[.75,.42,.36],y:.85,tilt:.12,neck:[2,.35,.8,.16],head:[.42,.2,.18],crest:1,tail:[6,1.2,.22,-.03],speed:1,s:1.1,pitch:1.1,h:1.7,col:'#5f9e4a',acc:'#ffd23a',fact:'Parasaurolophus had a long hollow crest on its head that may have worked like a trumpet for loud calls.'},
+ hen:{label:'Chicken',diet:'plant',say:'Bawk!',simple:'hen',speed:.9,s:1.6,pitch:2.4,h:.65,col:'#fbf6ee',acc:'#e53935',fact:'Chickens are distant cousins of the dinosaurs — all birds are!'},
+ cat:{label:'Cat',diet:'meat',say:'Meow!',simple:'cat',speed:1.2,s:1.7,pitch:2,h:.6,col:'#f0913a',acc:'#ffffff',fact:'A cat uses its whiskers to feel whether it will fit through a gap.'},
+ fish:{label:'Reef fish',swim:1,h:.3,col:'#ffd23a',acc:'#ffffff',fact:'Many reef fish change colour as they grow up.'},
+ turtle:{label:'Sea turtle',swim:1,h:.4,col:'#5b7a3a',acc:'#c9b37a',fact:'Resting sea turtles can hold their breath for hours.'},
+ shark:{label:'Reef shark',swim:1,h:.6,col:'#8b98a8',acc:'#ffffff',fact:'Sharks have been around for more than 400 million years — before there were trees!'}
+};
+const SPECIES={dino:['trex','raptor','stego','trike','brachio','para'],village:['hen','cat'],reef:['fish','turtle','shark']};
+const COLS=['#3d6b4f','#4f7fd0','#c8336b','#f06a2a','#ffd23a','#8a5cd6','#2f3742','#f2efe6'];
+const ACCS=['#d8b04a','#ff8a3d','#5a3a8a','#18b3a6','#ffffff','#1b1b22'];
+const COL={dino:'#f06a2a',village:'#5f4bb6',reef:'#1f6fb0'};
+const TOTAL=Object.values(ITEMS).reduce((a,l)=>a+l.length,0);
+
+/* fake QR (sample pattern, not a real code) */
+function qr(seed){let s=0;for(const ch of seed)s=s*31+ch.charCodeAt(0)>>>0;const rnd=()=>(s=(s*1664525+1013904223)>>>0)/4294967296;
+ let r='';const fin=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;
+ for(let y=0;y<21;y++)for(let x=0;x<21;x++){if((x<8&&y<8)||(x>12&&y<8)||(x<8&&y>12))continue;if(rnd()>.52)r+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+ return `<svg class="qr" viewBox="0 0 21 21" shape-rendering="crispEdges">${fin(0,0)+fin(14,0)+fin(0,14)+r}</svg>`}
+
+$('#books').innerHTML=Object.entries(BOOKS).map(([id,b])=>`<button class="book" data-id="${id}" aria-label="Scan ${b.title}"><div class="cover" style="background:linear-gradient(160deg,${b.c},${b.c2})"><small>${b.vol}</small><b>${b.title}</b>${EMB[id]}${qr(id)}</div><span>${b.title}</span><em>Scan page ${b.page}</em></button>`).join('');
+$('#books').onclick=e=>{const b=e.target.closest('.book');if(b)startScan(b.dataset.id)};
+
+/* ---------- screens ---------- */
+let cur='shelf',busy=false;
+function go(id){document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('on',s.id===id));cur=id;$('#back').hidden=id==='shelf'}
+$('#back').onclick=()=>{stopAR();stopControl();running=false;busy=false;$('#make').hidden=true;go('shelf')};
+
+async function startScan(id){
+ if(busy)return;busy=true;const b=BOOKS[id];
+ const sp=$('#scanPage');sp.classList.toggle('real',!!PAGES[id]);if(PAGES[id])sp.innerHTML=`<img src="${PAGES[id]}" alt="">`;else sp.innerHTML=`<div class="ill" style="background:linear-gradient(160deg,${b.c},${b.c2})">${EMB[id].replace('class="emb"','')}</div><p>${esc(b.text)}</p><div class="row"><span>${esc(b.pageName)}<br>page ${b.page}</span>${qr(id+b.page)}</div>`;
+ const m=$('#scanMsg');m.className='';m.textContent='Hold the QR code inside the frame…';go('scan');
+ await wait(1500);if(cur!=='scan'){busy=false;return}
+ m.className='ok';m.textContent=`Found: ${b.title} · page ${b.page}`;await wait(700);
+ if(cur!=='scan'){busy=false;return}await loadWorld(id);busy=false}
+
+/* ---------- three.js setup ---------- */
+let R,scene,cam,catcher,W=null,running=false,touched=false,clock,HIT,ray,v2,gRay,DOWN,HEART,SPH;
+const WS=1.5; // every world is built at 1.5x: more room to roam
+const view={th:.85,ph:1.0,r:30,fit:30,tgt:null,shake:-9};
+const GLB={};let modelsReady=null;
+function initThree(){
+ if(R)return true;if(!window.THREE)return false;
+ R=new THREE.WebGLRenderer({canvas:$('#cv'),antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
+ R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;
+ R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.setClearColor(0,0);
+ scene=new THREE.Scene();cam=new THREE.PerspectiveCamera(38,1,.1,200);view.tgt=new THREE.Vector3(0,.5,0);clock=new THREE.Clock();
+ HIT=new THREE.MeshBasicMaterial({visible:false});ray=new THREE.Raycaster();v2=new THREE.Vector2();gRay=new THREE.Raycaster();DOWN=new THREE.Vector3(0,-1,0);
+ SPH=new THREE.SphereGeometry(1,18,14);HEART=heartTex();
+ scene.add(new THREE.HemisphereLight('#fffaf0','#6d6257',.75));
+ const sun=new THREE.DirectionalLight('#fff1d6',1.35);sun.position.set(6,11,5);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0004;sun.shadow.radius=4;
+ sun.position.set(9,16,7);Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:1,far:45});scene.add(sun);
+ const rim=new THREE.DirectionalLight('#bcd8ff',.5);rim.position.set(-6,5,-6);scene.add(rim);
+ catcher=new THREE.Mesh(new THREE.PlaneGeometry(40,40),new THREE.ShadowMaterial({opacity:.32}));catcher.rotation.x=-Math.PI/2;catcher.position.y=-1.36*WS;catcher.receiveShadow=true;catcher.visible=false;scene.add(catcher);
+ const ro=new ResizeObserver(resize);ro.observe($('#stage'));bindControls();modelsReady=loadModels();requestAnimationFrame(loop);return true}
+function resize(){const st=$('#stage'),w=st.clientWidth,h=st.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();
+ const k=view.r/view.fit;view.fit=6.6*WS/(Math.tan(cam.fov*Math.PI/360)*Math.min(cam.aspect,1.25));view.r=view.fit*k}
+function placeCam(t){const{th,ph,r,tgt}=view;cam.position.set(tgt.x+r*Math.sin(ph)*Math.sin(th),tgt.y+r*Math.cos(ph),tgt.z+r*Math.sin(ph)*Math.cos(th));
+ const sk=t-view.shake;if(sk<.5){const a=(.5-sk)*.25;cam.position.x+=Math.sin(t*70)*a;cam.position.y+=Math.cos(t*63)*a}cam.lookAt(tgt)}
+
+/* ---------- optional real 3D models ----------
+   Put .glb files beside this page in a models/ folder (e.g. models/trex.glb, models/world-dino.glb).
+   Any file found replaces the built-in model; missing files fall back silently. */
+const MODEL_FILES=['trex','raptor','stego','trike','brachio','para','hen','cat','fish','turtle','shark','world-dino','world-village','world-reef'];
+function loadModels(){if(!THREE.GLTFLoader)return Promise.resolve();const L=new THREE.GLTFLoader();if(window.MeshoptDecoder)L.setMeshoptDecoder(window.MeshoptDecoder);
+ const all=Promise.all(MODEL_FILES.map(n=>new Promise(res=>{try{L.load(`models/${n}.glb`,g=>{try{prepModel(n,g)}catch(e){}res()},undefined,()=>res())}catch(e){res()}})));
+ return Promise.race([all,wait(6000)])}
+function prepModel(n,g){g.scene.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;if(o.isSkinnedMesh)o.frustumCulled=false}});
+ if(n.startsWith('world-')){GLB[n]={scene:g.scene};return}
+ /* skinned models: measure from the skeleton (mesh bounds of quantized skinned meshes are not reliable) */
+ g.scene.updateMatrixWorld(true);const b=new THREE.Box3(),v=new THREE.Vector3();g.scene.traverse(o=>{if(o.isBone)b.expandByPoint(o.getWorldPosition(v))});
+ if(b.isEmpty())b.setFromObject(g.scene);const top=(b.max.y-b.min.y)*1.08||1;GLB[n]={scene:g.scene,anims:g.animations||[],k:KINDS[n].h/top,minY:b.min.y}}
+function glbClone(n,col,acc){const g=GLB[n],m=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(g.scene):g.scene.clone(true);
+ const use=new Map();m.traverse(o=>{if(o.isMesh){o.material=o.material.clone();const c=o.geometry.attributes.position?o.geometry.attributes.position.count:0;
+  const k=o.material.name||o.material.uuid;const e=use.get(k)||{mats:[],n:0};e.mats.push(o.material);e.n+=c;use.set(k,e)}});
+ if(col){const rank=[...use.values()].sort((a,b)=>b.n-a.n),paint=(e,c)=>e&&e.mats.forEach(x=>{if(!x.color)return;x.color.copy(x.map?new THREE.Color(1,1,1).lerp(lin(c),.65):lin(c))});
+  const named=[...use.values()].filter(e=>/main|body|skin/i.test(e.mats[0].name||''));paint(named[0]||rank[0],col);if(acc&&rank.length>1)paint(rank.find(e=>e!==(named[0]||rank[0])),acc)}
+ m.scale.setScalar(g.k);m.position.y=-g.minY*g.k;const holder=new THREE.Group();m.rotation.y=Math.PI/2;holder.add(m);return{holder,inner:m}}
+
+/* ---------- geometry helpers ---------- */
+const lin=c=>new THREE.Color(c).convertSRGBToLinear();
+const MAT=(c,o={})=>{const m=new THREE.MeshStandardMaterial(Object.assign({flatShading:true,roughness:.85,metalness:0},o));m.color.copy(lin(c));if(o.emissive)m.emissive.copy(lin(o.emissive));return m};
+const SM={flatShading:false,roughness:.55};
+const G={box:(w,h,d)=>new THREE.BoxGeometry(w,h,d),cyl:(a,b,h,s=7)=>new THREE.CylinderGeometry(a,b,h,s),cone:(r,h,s=6)=>new THREE.ConeGeometry(r,h,s),
+ ball:(r,w=7,h=5)=>new THREE.SphereGeometry(r,w,h),ico:r=>new THREE.IcosahedronGeometry(r,0),dod:r=>new THREE.DodecahedronGeometry(r,0)};
+function mk(geo,col,x=0,y=0,z=0,o){const m=new THREE.Mesh(geo,col&&col.isMaterial?col:MAT(col,o));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;return m}
+function grp(...k){const g=new THREE.Group();k.forEach(c=>g.add(c));return g}
+const at=(o,x,y,z,ry=0,s=1)=>{o.position.set(x,y,z);o.rotation.y=ry;o.scale.setScalar(s);return o};
+const face=a=>-a-Math.PI/2; // heading for a model facing +x moving counter-clockwise on a circle
+function lighten(h,k=.45){const c=new THREE.Color(h);c.lerp(new THREE.Color('#fff8e8'),k);return '#'+c.getHexString()}
+function slab(c,w,d,top,soil){const t=mk(G.box(w,.25,d),top,0,-.125,0);c.add(t,mk(G.box(w,1.1,d),soil,0,-.8,0));c.ground.push(t);return t}
+function rock(x,y,z,r,c='#6b6f78'){const m=mk(G.dod(r),c,x,y+r*.5,z);m.scale.y=.7;m.rotation.set(Math.random(),Math.random()*6,0);return m}
+function palm(x,y,z,h=2.1){const g=new THREE.Group();let px=0,py=0;const n=5,lean=.35;
+ for(let i=0;i<n;i++){const s=mk(G.cyl(.08,.11,h/n+.02,6),'#7a5634',px,py+h/n/2,0);s.rotation.z=-lean*i/n;g.add(s);py+=h/n;px+=lean*h/n*i/n}
+ const top=new THREE.Group();top.position.set(px,py,0);
+ for(let i=0;i<7;i++){const p=new THREE.Group();p.rotation.y=i/7*Math.PI*2+.3;const l=mk(G.box(1.05,.04,.3),i%2?'#a6d84a':'#7cc42e',.5,0,0);l.rotation.z=-.5;p.add(l);top.add(p)}
+ g.add(top);return at(g,x,y,z,Math.random()*6)}
+function fern(x,y,z,c='#3e9a3a'){const g=new THREE.Group();for(let i=0;i<5;i++){const f=mk(G.cone(.07,.5,3),c,0,.22,0);f.rotation.set(.6*Math.cos(i*1.3),0,.6*Math.sin(i*1.3));g.add(f)}return at(g,x,y,z)}
+function tree(x,z,c='#6cbf4a',s=1){return at(grp(mk(G.cyl(.08,.11,.7),'#7a5634',0,.35,0),mk(G.ico(.55),c,0,1.05,0),mk(G.ico(.35),c,.3,.8,.15)),x,0,z,Math.random()*6,s)}
+function pine(x,z,s=1){return at(grp(mk(G.cyl(.07,.09,.4),'#6a4a2c',0,.2,0),mk(G.cone(.5,.8),'#2f7d46',0,.75,0),mk(G.cone(.38,.65),'#38904f',0,1.15,0),mk(G.cone(.25,.5),'#43a35b',0,1.5,0)),x,0,z,0,s)}
+function plateau(c,x,z,w,d,h){c.add(mk(G.box(w,h,d),'#8b6a45',x,h/2,z));const t=mk(G.box(w,.1,d),'#46b043',x,h+.05,z);c.add(t);c.ground.push(t);return h+.1}
+function pickable(obj,id,hitR,hitY){const w=new THREE.Group();w.add(obj);const h=new THREE.Mesh(G.ball(hitR,8,6),HIT);h.position.y=hitY??hitR*.6;w.add(h);w.userData.id=id;return w}
+const obst=(c,x,z,r)=>c.obst.push({x:x*WS,z:z*WS,r:r*WS});
+
+/* ---------- dinosaur builder: smooth toy-style bodies with jointed legs, neck, jaw and tail ---------- */
+function makeDino(kind,col,acc){
+ const K=KINDS[kind],c=MAT(col,SM),a=MAT(acc,SM),bel=MAT(lighten(col),SM),iv=MAT('#f4efe2',SM),dk=MAT('#16161c',SM),wh=MAT('#ffffff',SM);
+ const root=new THREE.Group(),body=new THREE.Group();root.add(body);
+ const[bl,bh,bw]=K.body,y=K.y,tl=K.tilt||0,ct=Math.cos(tl),st=Math.sin(tl);
+ const E=(sx,sy,sz,m,x,yy,z,p=body)=>{const o=mk(SPH,m,x,yy,z);o.scale.set(sx,sy,sz);p.add(o);return o};
+ E(bl,bh,bw,c,0,y,0).rotation.z=tl;E(bl*.82,bh*.72,bw*.9,bel,0,y-bh*.25,0).rotation.z=tl;
+ if(K.stripes)for(let i=0;i<4;i++){const u=-.45+i*.3,xx=u*bl,top=bh*Math.sqrt(1-u*u);E(bl*.06,bh*.22,bw*.9,a,xx*ct,y+xx*st+top*.78,0).rotation.z=tl}
+ /* neck + head */
+ const[nn,nl,na,nr]=K.neck,neck=new THREE.Group();neck.position.set(bl*.78*ct,y+bl*.78*st+bh*.15,0);body.add(neck);
+ let lx=0,ly=0;const stp=nl/nn;
+ for(let i=0;i<nn;i++){lx+=Math.cos(na)*stp;ly+=Math.sin(na)*stp;const r=nr*(1-i/nn*.3);E(r*1.15,r,r,c,lx,ly,0,neck)}
+ const[hl,hh,hw]=K.head,head=new THREE.Group();head.position.set(lx+Math.cos(na)*nr*.5,ly+Math.sin(na)*nr*.5,0);neck.add(head);
+ E(hl*.5,hh*.5,hw*.5,c,hl*.3,0,0,head);E(hl*.32,hh*.36,hw*.4,c,hl*.68,-hh*.1,0,head);
+ const er=Math.max(.035,hh*.15);for(const z of[-1,1]){E(er,er,er,wh,hl*.42,hh*.2,z*hw*.42,head);E(er*.55,er*.6,er*.55,dk,hl*.42+er*.4,hh*.21,z*(hw*.42+er*.5),head)}
+ let jaw=null;
+ if(K.jaw){jaw=new THREE.Group();jaw.position.set(hl*.1,-hh*.22,0);E(hl*.42,hh*.14,hw*.36,bel,hl*.4,0,0,jaw);head.add(jaw);
+  for(let i=0;i<3;i++)for(const z of[-1,1]){const t=mk(G.cone(.022,.07,4),iv,hl*(.5+i*.12),-hh*.42,z*hw*.22);t.rotation.z=Math.PI;head.add(t)}}
+ if(K.frill){const f=mk(G.cyl(hh*1.05,hh*1.05,.06,20),a,-hl*.02,hh*.35,0);f.rotation.z=Math.PI/2-.55;head.add(f)}
+ if(K.horns){for(const z of[-1,1]){const h=mk(G.cone(.055,.42,10),iv,hl*.32,hh*.42,z*hw*.26);h.rotation.z=-.9;head.add(h)}const n=mk(G.cone(.05,.18,10),iv,hl*.78,hh*.15,0);n.rotation.z=-.5;head.add(n)}
+ if(K.crest)for(let i=0;i<3;i++){const f=mk(G.cone(.035,.18,5),a,hl*(.12-i*.09),hh*.45,0);f.rotation.z=.5;head.add(f)}
+ /* tail: chain of nested joints so it can swish */
+ const[tn,tln,tr,td]=K.tail,tail=[];let par=new THREE.Group();par.position.set(-bl*.75*ct,y-bl*.75*st,0);body.add(par);const ts=tln/tn;
+ for(let i=0;i<tn;i++){const seg=new THREE.Group();if(i)seg.position.set(-ts,-td,0);const rr=tr*(1-i/tn*.85);E(Math.max(rr,ts*.7)*1.1,rr,rr,c,-ts*.4,0,0,seg);par.add(seg);tail.push(seg);par=seg}
+ if(K.spikes)for(const z of[-1,1])for(const k of[0,1]){const sp=mk(G.cone(.04,.32,8),iv,-ts*(.2+k*.4),.08,z*.08);sp.rotation.x=z*1.1;par.add(sp)}
+ if(K.crest){const f=mk(G.cone(.05,.25,5),a,-ts*.8,.05,0);f.rotation.z=Math.PI/2;par.add(f)}
+ if(K.plates)for(let i=0;i<7;i++){const u=-.7+i*.233,xx=u*bl,top=bh*Math.sqrt(1-u*u),ph=.22+.2*(1-Math.abs(u));const p=mk(G.cone(ph*.55,ph,4),a,xx*ct,y+xx*st+top*.92+ph*.35,i%2?.05:-.05);p.scale.z=.3;body.add(p)}
+ /* legs: pivot at the hip so they can swing */
+ const legs=[];
+ const leg=(x,z,L,th)=>{const p=new THREE.Group();p.position.set(x,L,z);E(th*1.1,L*.32,th,c,0,-L*.22,0,p);p.add(mk(G.cyl(th*.55,th*.45,L*.6,12),c,0,-L*.68,0));E(th*.95,th*.35,th*.75,c,th*.35,-L+th*.3,0,p);body.add(p);return p};
+ if(K.biped){const th=bw*.38;legs.push([leg(-bl*.12,-bw*.6,K.leg,th),0],[leg(-bl*.12,bw*.6,K.leg,th),Math.PI])}
+ else{const th=bw*.3;for(const[x,z,L,ph]of[[bl*.55,-1,K.front||K.leg,0],[bl*.55,1,K.front||K.leg,Math.PI],[-bl*.55,-1,K.leg,Math.PI],[-bl*.55,1,K.leg,0]])legs.push([leg(x,z*bw*.55,L,th),ph])}
+ if(K.arms)for(const z of[-1,1]){const ar=mk(G.cyl(.04,.03,.3,8),c,bl*.62*ct,y-bh*.15,z*bw*.5);ar.rotation.z=.9;body.add(ar)}
+ root.userData.rig={body,legs,tail,neck,jaw};root.scale.setScalar(K.s);return root}
+
+/* ---------- other creatures and props ---------- */
+function ptero(){const c=MAT('#b05a3a'),wc=MAT('#e0955f'),g=new THREE.Group();const b=mk(G.ball(.2),c);b.scale.set(1.6,.7,.7);g.add(b);
+ const h=mk(G.cone(.08,.45,4),c,.42,.05,0);h.rotation.z=-Math.PI/2;g.add(h);const cr=mk(G.cone(.06,.35,3),c,.2,.2,0);cr.rotation.z=1;g.add(cr);
+ g.userData.w=[];for(const s of[-1,1]){const pv=new THREE.Group();pv.add(mk(G.box(.5,.03,1.1),wc,0,0,s*.55));g.add(pv);g.userData.w.push([pv,s])}return g}
+function nest(){const g=grp(mk(G.cyl(.5,.42,.16,8),'#8a5f3a',0,.08,0));for(let i=0;i<4;i++){const e=mk(G.ball(.12,6,5),'#f2ead6',Math.cos(i*1.6)*.2,.24,Math.sin(i*1.6)*.2);e.scale.y=1.3;g.add(e)}return g}
+function house(x,z,w,d,h,wall,roof,rot){const g=new THREE.Group();g.add(mk(G.box(w,h,d),wall,0,h/2,0));
+ const s=new THREE.Shape();s.moveTo(-w/2-.12,0);s.lineTo(w/2+.12,0);s.lineTo(0,h*.62);s.lineTo(-w/2-.12,0);
+ const rg=new THREE.ExtrudeGeometry(s,{depth:d+.2,bevelEnabled:false});rg.translate(0,0,-(d+.2)/2);g.add(mk(rg,roof,0,h,0));
+ g.add(mk(G.box(.34,.55,.05),'#7a4a2a',0,.275,d/2+.01),mk(G.box(w+.03,.08,d+.03),'#6b4a30',0,h*.96,0),mk(G.box(.22,.55,.22),'#a9a39a',w*.25,h+h*.42,-d*.15));
+ for(const sx of[-1,1])g.add(mk(G.box(.28,.28,.05),'#9fd3f0',sx*w*.3,h*.6,d/2+.01));return at(g,x,0,z,rot)}
+function well(x,z){return at(grp(mk(G.cyl(.42,.46,.45,10),'#a9a39a',0,.225,0),mk(G.cyl(.34,.34,.02,10),'#4aa8e0',0,.44,0),mk(G.box(.07,.85,.07),'#6b4a30',.36,.65,0),mk(G.box(.07,.85,.07),'#6b4a30',-.36,.65,0),(()=>{const r=mk(G.cone(.6,.38,4),'#b4513b',0,1.24,0);r.rotation.y=Math.PI/4;return r})()),x,0,z)}
+function stall(x,z,c,ry){const g=grp(mk(G.box(1,.5,.6),'#a0703f',0,.25,0));for(const[px,pz]of[[.45,.27],[-.45,.27],[.45,-.27],[-.45,-.27]])g.add(mk(G.box(.05,1,.05),'#6b4a30',px,.5,pz));
+ for(let i=0;i<4;i++)g.add(mk(G.box(.29,.06,.78),i%2?'#fff':c,-.435+i*.29,1.02,0));for(let i=0;i<3;i++)g.add(mk(G.ball(.08,5,4),['#ff5a5f','#ffc93c','#7cc45a'][i],-.25+i*.25,.56,0));return at(g,x,0,z,ry)}
+function villager(){return grp(mk(G.cyl(.17,.24,.62),'#d9776a',0,.31,0),mk(G.box(.3,.4,.05),'#fff',0,.32,.2),mk(G.ball(.16),'#f2c9a0',0,.78,0),mk(G.cyl(.14,.15,.2),'#fff',0,.98,0),mk(G.box(.07,.34,.07),'#d9776a',.21,.45,0),mk(G.box(.07,.34,.07),'#d9776a',-.21,.45,0))}
+function hen(col='#fbf6ee',acc='#e53935'){const g=new THREE.Group();const b=mk(G.ball(.18),col,0,.24,0);b.scale.set(1.2,1,.9);g.add(b);
+ const bk=mk(G.cone(.04,.09,4),'#f5a623',.29,.38,0);bk.rotation.z=-Math.PI/2;g.add(mk(G.ball(.1),col,.18,.4,0),mk(G.box(.09,.07,.03),acc,.18,.52,0),bk,mk(G.box(.1,.15,.12),lighten(col,.2),-.21,.32,0),mk(G.box(.03,.12,.03),'#f5a623',0,.06,.07),mk(G.box(.03,.12,.03),'#f5a623',0,.06,-.07));return g}
+function cat(c='#f0913a',acc){const g=grp(mk(G.box(.42,.2,.2),c,0,.12,0),mk(G.box(.2,.18,.18),c,.27,.24,0),mk(G.cone(.05,.1,4),c,.27,.37,.06),mk(G.cone(.05,.1,4),c,.27,.37,-.06));const t=mk(G.cyl(.03,.03,.35,5),c,-.25,.26,0);t.rotation.z=.5;g.add(t);
+ if(acc)g.add(mk(G.box(.1,.21,.21),acc,-.05,.12,0),mk(G.box(.1,.21,.21),acc,.12,.12,0));return g}
+function gold(){return MAT('#ffcc33',{metalness:.55,roughness:.35,emissive:'#8a6200',emissiveIntensity:.35})}
+function turtle(col='#5b7a3a'){const g=new THREE.Group();const s=mk(G.ball(.45),col);s.scale.set(1,.45,.8);const u=mk(G.ball(.42),'#c9b37a',0,-.05,0);u.scale.set(1,.25,.78);g.add(s,u,mk(G.ball(.14),'#8aa86a',.52,0,0));
+ g.userData.f=[];for(const[x,z]of[[.25,.32],[.25,-.32],[-.28,.28],[-.28,-.28]]){const p=new THREE.Group();p.position.set(x,-.02,z);p.add(mk(G.box(.34,.04,.14),'#8aa86a',0,0,Math.sign(z)*.12));g.add(p);g.userData.f.push(p)}return g}
+function shark(col='#8b98a8'){const c=MAT(col),g=new THREE.Group();const b=mk(G.cone(.3,1.8,7),c);b.rotation.z=-Math.PI/2;b.scale.z=.75;g.add(b);
+ const d=mk(G.cone(.14,.42,3),c,-.05,.32,0);d.rotation.z=-.3;const t=mk(G.box(.08,.55,.05),c,-.95,.08,0);t.rotation.z=.5;g.add(d,t,mk(G.box(.3,.03,.5),c,.1,-.1,0),mk(G.box(.05,.05,.38),'#111',.55,.06,0));return g}
+function crab(){const c='#e8582f',g=new THREE.Group();const b=mk(G.ball(.22),c,0,.16,0);b.scale.set(1.2,.55,1);g.add(b);
+ for(const s of[-1,1]){g.add(mk(G.box(.16,.1,.12),c,.27,.16,s*.2),mk(G.cyl(.02,.02,.16,4),'#222',.12,.3,s*.08));for(let i=0;i<3;i++){const l=mk(G.box(.03,.03,.22),c,-.1+i*.1,.1,s*.26);l.rotation.x=s*.6;g.add(l)}}return g}
+function fish(c,acc){const g=new THREE.Group();const b=mk(G.cone(.09,.32,5),c);b.rotation.z=-Math.PI/2;const t=mk(G.cone(.08,.13,3),acc||c,-.2,0,0);t.rotation.z=Math.PI/2;g.add(b,t);return g}
+function seaweed(x,z,c){const g=new THREE.Group();let y=0;const n=3+(Math.random()*3|0);for(let i=0;i<n;i++){g.add(mk(G.box(.07,.36,.05),c,0,y+.18,0));y+=.34}return at(g,x,0,z,Math.random()*6)}
+function heartTex(){const cv=document.createElement('canvas');cv.width=cv.height=64;const g=cv.getContext('2d');g.fillStyle='#ff4f7b';g.beginPath();g.moveTo(32,56);g.bezierCurveTo(4,36,6,10,22,10);g.bezierCurveTo(28,10,32,16,32,20);g.bezierCurveTo(32,16,36,10,42,10);g.bezierCurveTo(58,10,60,36,32,56);g.fill();const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;return t}
+
+/* ---------- world builders (each step = one real progress tick; T = terrain step, skipped when a world .glb is supplied) ---------- */
+const BUILD={
+ dino:[
+  ['Shaping the valley',c=>{slab(c,9,9,'#4d4642','#7b5a3c');c.P1=plateau(c,-2,-2.6,4.6,3.4,.6);c.P2=plateau(c,2.9,.4,3,4.4,.45);[[-.8,1.2,.3],[2,-3.4,.4],[-4,-.2,.35],[.4,3.8,.3]].forEach(r=>{c.add(rock(r[0],0,r[1],r[2]));obst(c,r[0],r[1],r[2])})},1],
+  ['Pouring the lava',c=>{const lm=MAT('#e8420f',{emissive:'#ff2a00',emissiveIntensity:.45,roughness:.6});const pool=mk(G.box(3.2,.08,2.4),lm,-2.65,.02,2.4);const rv=mk(G.box(3.6,.08,.55),lm,-.2,.02,1.05);rv.rotation.y=.45;
+   pool.userData.bad=rv.userData.bad='Too hot! Lava!';c.add(pool,rv);c.ground.push(pool,rv);c.add(mk(G.box(1,1.1,.06),lm,-2.6,-.75,4.53));
+   for(let i=0;i<6;i++)c.add(mk(G.box(.3,.09,.24),MAT('#ffb020',{emissive:'#ff9000',emissiveIntensity:.5}),-3.8+Math.random()*2.4,.03,1.5+Math.random()*1.8));
+   const pl=new THREE.PointLight('#ff6a2a',1.4,7);pl.position.set(-2.4,1,2.3);c.add(pl);c.ups.push(t=>{lm.emissiveIntensity=.4+Math.sin(t*2.2)*.12;pl.intensity=1.2+Math.sin(t*2.2)*.3})},1],
+  ['Growing palm trees',c=>{[[-3.4,c.P1,-3.5],[-1,c.P1,-3.2],[-2.8,c.P1,-1.6],[3.6,c.P2,-1.2],[3.2,c.P2,-.1],[3.9,c.P2,1.6],[4.1,0,3.9]].forEach(p=>{c.add(palm(p[0],p[1],p[2],1.7+Math.random()*.7));obst(c,p[0],p[2],.3)});
+   [[-.2,c.P1,-1.4],[2.4,c.P2,-1.4],[3.4,c.P2,2.4],[-1.3,0,3.6],[.9,0,-.2],[-4,0,.9]].forEach(p=>c.add(fern(p[0],p[1],p[2])))},1],
+  ['Waking the dinosaurs',c=>{spawnAgent(c,'trex',{id:'trex',x:1*WS,z:3*WS,h:-.35});spawnAgent(c,'stego',{id:'stego',x:-.6*WS,z:-.2*WS,h:-.9});
+   const p=pickable(ptero(),'ptero',.7,0);c.add(p);c.pick.push(p);
+   c.ups.push(t=>{const a=t*.45;p.position.set(Math.cos(a)*3.3,3.3+Math.sin(t*1.3)*.25,Math.sin(a)*3.3);p.rotation.y=face(a);for(const[w,s]of p.children[0].userData.w)w.rotation.x=s*Math.sin(t*6)*.55})}],
+  ['Hiding treasures',c=>{const n=pickable(nest(),'nest',.6);c.add(at(n,1.4,0,2.7));c.pick.push(n);
+   const a=pickable(grp(rock(0,0,0,.25,'#7a6a5a'),mk(G.ico(.16),MAT('#ff9b1a',{transparent:true,opacity:.85,emissive:'#c45a00',emissiveIntensity:.5}),0,.32,0)),'amber',.5);c.add(at(a,3.95,c.P2||0,-2));c.pick.push(a);
+   const tor=mk(new THREE.TorusGeometry(.13,.04,4,9),'#8d8274',0,.13,0);tor.rotation.x=Math.PI/2;const f=pickable(grp(mk(G.box(.6,.12,.45),'#c9bfb1',0,.06,0),tor),'fossil',.55);c.add(at(f,-4,0,-.1,.4));c.pick.push(f)}]
+ ],
+ village:[
+  ['Laying the cobbles',c=>{slab(c,9,9,'#86c95f','#7b5a3c');c.add(mk(G.box(1.2,.04,6),'#c9c3b6',0,.02,-1.2),mk(G.box(9,.04,1.1),'#c9c3b6',0,.02,-.4));
+   const rv=MAT('#4aa8e0',{roughness:.3}),river=mk(G.box(9,.06,1),rv,0,.01,3.1);river.userData.bad='Splash! Too wet!';c.add(river);c.ground.push(river);c.add(mk(G.box(1,1.1,.06),rv,3.2,-.75,4.53));
+   const br=mk(G.box(1.4,.22,1.5),'#b2ada4',0,.12,3.1);c.add(br);c.ground.push(br);c.add(mk(G.box(1.4,.18,.08),'#9a958c',0,.31,2.4),mk(G.box(1.4,.18,.08),'#9a958c',0,.31,3.8))},1],
+  ['Building the houses',c=>{c.add(house(-2.6,-2.6,2,1.6,1.3,'#f3e7d3','#5f73a8',0),house(2.5,-2.7,2.2,1.7,1.6,'#efd9c7','#b4513b',0),house(-3.2,1,1.6,1.4,1.1,'#dfe6ee','#7a6aa0',Math.PI/2),house(3.2,1,1.6,1.5,1.2,'#f1e2c9','#55607a',-Math.PI/2));
+   for(const[x,z]of[[-2.6,-2.6],[-2.1,-2.6],[-3.1,-2.6],[2.5,-2.7],[2,-2.7],[3,-2.7],[-3.2,1],[-3.2,.5],[-3.2,1.5],[3.2,1],[3.2,.5],[3.2,1.5]])obst(c,x,z,.75)},1],
+  ['Opening the market',c=>{c.add(well(-1.1,-1.4),stall(-1.5,1.6,'#e53935',0),stall(1.6,1.9,'#f2b705',0));obst(c,-1.1,-1.4,.5);obst(c,-1.5,1.6,.55);obst(c,1.6,1.9,.55);
+   for(const[x,z]of[[-2.2,-.9],[-2.5,-.75],[3.7,-.3]]){c.add(mk(G.cyl(.17,.17,.4,8),'#8a5a32',x,.2,z));obst(c,x,z,.2)}c.add(mk(G.box(.4,.4,.4),'#b08452',3.9,.2,2.6),mk(G.box(.3,.3,.3),'#c49a60',3.9,.55,2.6));obst(c,3.9,2.6,.3)},1],
+  ['Planting trees',c=>{[[-4,-.9,'#6cbf4a'],[-4.1,2.4,'#f08a3a'],[4.1,-1.2,'#9ad04a'],[0,-3.9,'#6cbf4a'],[-1.3,-3.9,'#f08a3a']].forEach(t=>{c.add(tree(t[0],t[1],t[2]));obst(c,t[0],t[1],.3)});
+   [[3.9,-4],[4.2,-3.3],[-4.2,-4]].forEach(p=>{c.add(pine(p[0],p[1]));obst(c,p[0],p[1],.35)});[[-.6,3.9],[1.9,4],[-3,3.9]].forEach(p=>c.add(fern(p[0],0,p[1],'#4aa84a')))},1],
+  ['Waking the villagers',c=>{const b=pickable(villager(),'baker',.55,.5);c.add(at(b,-1.5,0,.85,.3));c.pick.push(b);obst(c,-1.5,.85,.25);
+   const h=pickable(grp(hen(),at(hen(),.45,0,.35,1.2,.9)),'hen',.6,.3);c.add(h);c.pick.push(h);
+   const k=pickable(cat(),'cat',.45,.2);c.add(at(k,-2.6,2.06,-2.6,0,1.1));c.pick.push(k);
+   c.ups.push(t=>{const a=t*.6;h.position.set(.9+Math.cos(a)*.6,0,.6+Math.sin(a)*.6);h.rotation.y=face(a);b.rotation.y=.3+Math.sin(t*.8)*.4;k.children[0].children[4].rotation.x=Math.sin(t*3)*.4})}],
+  ['Hiding treasures',c=>{const tor=mk(new THREE.TorusGeometry(.1,.035,5,10),gold(),0,.12,0);const key=pickable(grp(tor,mk(G.box(.3,.05,.05),gold(),.24,.12,0),mk(G.box(.05,.08,.05),gold(),.34,.08,0)),'key',.45);c.add(at(key,-2.55,0,-1.25,.8));c.pick.push(key);
+   const ap=pickable(grp(mk(G.ball(.14,7,6),gold(),0,.14,0),mk(G.box(.03,.1,.03),'#6b4a30',0,.3,0)),'apple',.4);c.add(at(ap,-3.7,0,1.95));c.pick.push(ap);
+   const bt=pickable(grp(mk(G.cyl(.08,.08,.32,7),MAT('#8fd6b0',{transparent:true,opacity:.75}),0,0,0),mk(G.cyl(.04,.05,.1,6),'#b08452',0,.2,0)),'bottle',.45,0);bt.children[0].rotation.z=Math.PI/2;c.add(at(bt,3.4,.12,3.1));c.pick.push(bt);
+   c.ups.push(t=>{bt.position.y=.12+Math.sin(t*2)*.04;bt.position.x=3.4+Math.sin(t*.5)*.3})}]
+ ],
+ reef:[
+  ['Settling the sand',c=>{slab(c,9,9,'#ecd8a0','#b89a62');[[-3,2.2,.55],[2.6,-2.8,.6],[-3.6,-1.6,.45],[1.2,-.1,.35],[3.8,3.6,.4],[-1.4,3.5,.35]].forEach(r=>c.add(rock(r[0],0,r[1],r[2],'#55585f')))},1],
+  ['Raising the temple',c=>{[2.8,2.2,1.6,1].forEach((s,i)=>c.add(mk(G.box(s,.42,s),i%2?'#a27c57':'#916c4a',-.6,.21+i*.42,-1.3)));c.add(mk(G.box(.7,.9,.9),'#b08a62',-.6,.25,.1));c.add(mk(G.box(.3,.4,.05),'#2a1f18',-.6,1.45,-.79))},1],
+  ['Growing coral',c=>{const cc=['#ff6f91','#c86bfa','#ff9a3c','#ffd23a'];for(let i=0;i<9;i++){const x=-4+Math.random()*8,z=-4+Math.random()*8;if(Math.abs(x+.6)<1.8&&Math.abs(z+1.3)<1.8)continue;c.add(mk(G.ico(.2+Math.random()*.2),cc[i%4],x,.18,z))}
+   const sw=[];for(let i=0;i<20;i++){const x=-4.2+Math.random()*8.4,z=-4.2+Math.random()*8.4;if(Math.abs(x+.6)<1.6&&Math.abs(z+1.3)<1.6)continue;const s=seaweed(x,z,i%2?'#3fbf6a':'#2e9c55');s.userData.p=Math.random()*6;c.add(s);sw.push(s)}
+   c.ups.push(t=>{for(const s of sw)s.rotation.z=Math.sin(t*1.2+s.userData.p)*.12})},1],
+  ['Filling the water',c=>{const wb=mk(G.box(9,4.6,9),MAT('#3a9be0',{transparent:true,opacity:.14,depthWrite:false,roughness:.2}),0,2.3,0);wb.castShadow=wb.receiveShadow=false;wb.userData.noPrint=true;c.add(wb);const pl=new THREE.PointLight('#7fe3ff',.8,12);pl.position.set(0,4,0);c.add(pl);
+   const fs=[];const fc=['#ffd23a','#ff6f91','#3fa8ff','#ff9a3c','#ffffff'];for(let i=0;i<16;i++){const f=fish(fc[i%5]);f.userData={r:1.4+Math.random()*2.5,h:.9+Math.random()*3,s:(.4+Math.random()*.6)*(i%3?1:-1),p:Math.random()*6};c.add(f);fs.push(f)}
+   c.ups.push(t=>{for(const f of fs){const u=f.userData,a=t*u.s+u.p;f.position.set(Math.cos(a)*u.r,u.h+Math.sin(t+u.p)*.15,Math.sin(a)*u.r);f.rotation.y=face(a)+(u.s<0?Math.PI:0)}});
+   c.ups.push(t=>{for(const w of c.swim){const u=w.userData.sw,a=t*u.s+u.p;w.position.set(Math.cos(a)*u.r,u.h+Math.sin(t*.8+u.p)*.2,Math.sin(a)*u.r);w.rotation.y=face(a)+(u.s<0?Math.PI:0);
+    const f=w.children[0].userData.f;if(f)f.forEach((p,i)=>p.rotation.x=Math.sin(t*2.5+i)*.45);if(u.mixer)u.mixer.update(1/60)}})}],
+  ['Waking the sea creatures',c=>{const tu=pickable(turtle(),'turtle',.7,0);c.add(tu);c.pick.push(tu);const sh=pickable(shark(),'shark',.9,0);c.add(sh);c.pick.push(sh);
+   const cr=pickable(crab(),'crab',.5,.2);c.add(at(cr,1.9,0,1.3,.6));c.pick.push(cr);
+   c.ups.push(t=>{let a=t*.3;tu.position.set(Math.cos(a)*2.5,2.4+Math.sin(t*.8)*.2,Math.sin(a)*2.5);tu.rotation.y=face(a);for(const[i,f]of tu.children[0].userData.f.entries())f.rotation.x=Math.sin(t*2.5+i)*.45;
+    a=-t*.42;sh.position.set(Math.cos(a)*3.6,3.5,Math.sin(a)*3.6);sh.rotation.y=face(a)+Math.PI;cr.position.x=1.9+Math.sin(t*.9)*.7})}],
+  ['Hiding treasures',c=>{const top=mk(G.ball(.24,8,4),'#b58ad6',0,.1,-.05);top.scale.y=.35;top.rotation.x=-.7;const cl=pickable(grp((()=>{const m=mk(G.ball(.24,8,4),'#9c6fc4',0,.06,0);m.scale.y=.35;return m})(),top,mk(G.ball(.07),MAT('#fff',{emissive:'#cfe8ff',emissiveIntensity:.4}),0,.12,.02)),'pearl',.45);c.add(at(cl,-3.55,0,1.55,.5));c.pick.push(cl);
+   const gm=gold();const id=pickable(grp(mk(G.box(.6,.3,.6),'#8d8a82',0,.15,0),mk(G.box(.36,.5,.3),gm,0,.55,0),mk(G.box(.3,.28,.3),gm,0,.94,0),mk(G.cone(.2,.3,4),gm,0,1.22,0)),'idol',.6,.6);c.add(at(id,3.2,0,.8,-.6));c.pick.push(id);
+   const lid=mk(G.box(.72,.1,.47),'#7a4a2a',0,.48,-.25);lid.rotation.x=-1;const ch=pickable(grp(mk(G.box(.7,.4,.45),'#8a5a32',0,.2,0),mk(G.box(.74,.06,.06),gm,0,.3,.22),lid,mk(G.ico(.2),gm,0,.42,0)),'chest',.55);c.add(at(ch,.9,0,2.7,-.3));c.pick.push(ch)}]
+ ]
+};
+function addWorldGlb(c,id){const s=GLB['world-'+id].scene.clone(true),b=new THREE.Box3().setFromObject(s),sz=b.getSize(new THREE.Vector3()),k=9/Math.max(sz.x,sz.z,1e-3),ctr=b.getCenter(new THREE.Vector3());
+ s.scale.setScalar(k);s.position.set(-ctr.x*k,-b.min.y*k-1.35,-ctr.z*k);c.add(s);c.updateMatrixWorld(true);
+ const named=[];s.traverse(o=>{if(o.isMesh&&/ground|terrain/i.test(o.name))named.push(o)});if(named.length)c.ground.push(...named);else s.traverse(o=>{if(o.isMesh)c.ground.push(o)});
+ if(id==='dino'){c.P1=c.P2=0}}
+
+/* same id -> same random numbers -> the 3D world is identical to the printed page every time */
+function seeded(str){let h=1779033703^str.length;for(const ch of str){h=Math.imul(h^ch.charCodeAt(0),3432918353);h=h<<13|h>>>19}
+ return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+async function buildWorld(id,onStep){
+ const root=new THREE.Group(),land=new THREE.Group();land.scale.setScalar(WS);root.add(land);
+ const L={wid:id,pick:[],ups:[],agents:[],ground:[],obst:[],foods:[],swim:[],fx:[],root,land};Object.assign(root,L);Object.assign(land,L);
+ const useWorld=!!GLB['world-'+id],steps=BUILD[id].filter(s=>!(useWorld&&s[2])),real=Math.random,rnd=seeded(id);
+ try{Math.random=rnd;if(useWorld)addWorldGlb(land,id);
+  for(const[i,[label,fn]]of steps.entries()){Math.random=rnd;fn(land);Math.random=real;if(onStep)await onStep(i,steps.length,label)}}
+ finally{Math.random=real}
+ return root}
+async function loadWorld(id){
+ const b=BOOKS[id];running=false;go('load');$('#loadBook').textContent=`${b.title} · page ${b.page}`;$('#loadTitle').textContent=b.pageName;
+ const bar=$('#progBar');bar.style.width='0';$('#loadStep').textContent='Identifying book and page…';await frame();
+ if(!initThree()){$('#loadStep').textContent='The 3D engine could not load. Check the connection and try again.';return}
+ $('#loadStep').textContent='Looking for 3D models…';await modelsReady;await pagesTask;
+ if(W)scene.remove(W);stopControl();W=null;
+ const c=await buildWorld(id,async(i,n,label)=>{$('#loadStep').textContent=label+'…';bar.style.width=((i+1)/n*100)+'%';await frame();await wait(120)});
+ scene.add(c);if(!PAGES[id])await makePage(id,c);W=c;
+ for(const p of c.pick)if(S.found[id+':'+p.userData.id])p.visible=false;
+ for(const sp of S.custom[id]||[])spawnCustom(c,sp,false);
+ $('#wTitle').textContent=b.title;$('#wPage').textContent=`Page ${b.page} · ${b.pageName}`;$('#paperL').textContent=b.pageName;$('#paperR').textContent='page '+b.page;
+ await wait(150);go('world');setMode('play');resize();view.th=.85;view.ph=1.0;view.r=view.fit;view.tgt.set(0,.5,0);touched=false;hideCard();renderQuest();
+ /* pop-up book: the page lifts into 3D, then the creatures drop in */
+ c.land.scale.y=.02;for(const a of c.agents)a.w.visible=false;c.userData.pop0=clock.getElapsedTime();running=true}
+
+/* ---------- the printed book page: rendered from the very same world ---------- */
+const PAGES={},PICS={};let pagesTask=Promise.resolve();
+function rr(g,x,y,w,h,r){g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()}
+function wrapText(g,t,x,y,w,lh){let line='';for(const word of t.split(' ')){const test=line?line+' '+word:word;if(g.measureText(test).width>w&&line){g.fillText(line,x,y);y+=lh;line=word}else line=test}if(line){g.fillText(line,x,y);y+=lh}return y}
+function pageURL(id){const base=/github\.io$/.test(location.hostname)?location.origin+location.pathname:'https://cooperlad92.github.io/PocketWorlds/';return base+'#'+id}
+function snap(){const w=1200,h=900,pr=R.getPixelRatio();R.setPixelRatio(1);R.setSize(w,h,false);
+ const c=new THREE.PerspectiveCamera(38,w/h,.1,200),r=6.6*WS/(Math.tan(19*Math.PI/180)*Math.min(w/h,1.25)),th=.85,ph=1.0;
+ c.position.set(r*Math.sin(ph)*Math.sin(th),.5+r*Math.cos(ph),r*Math.sin(ph)*Math.cos(th));c.lookAt(0,.5,0);
+ const cv=catcher.visible;catcher.visible=false;R.render(scene,c);const out=document.createElement('canvas');out.width=w;out.height=h;out.getContext('2d').drawImage(R.domElement,0,0,w,h);
+ catcher.visible=cv;R.setPixelRatio(pr);resize();return inkify(out)}
+/* storybook look: dark ink lines where colours change and around every shape */
+function inkify(cv){const w=cv.width,h=cv.height,x=cv.getContext('2d'),im=x.getImageData(0,0,w,h),d=im.data,L=new Float32Array(w*h),A=new Uint8Array(w*h),o=new Uint8ClampedArray(d);
+ for(let i=0;i<w*h;i++){L[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;A[i]=d[i*4+3]}
+ for(let y=1;y<h-1;y++)for(let X=1;X<w-1;X++){const i=y*w+X;
+  const gx=-L[i-w-1]-2*L[i-1]-L[i+w-1]+L[i-w+1]+2*L[i+1]+L[i+w+1],gy=-L[i-w-1]-2*L[i-w]-L[i-w+1]+L[i+w-1]+2*L[i+w]+L[i+w+1];
+  let e=Math.min(1,Math.max(0,(Math.hypot(gx,gy)-70)/110));if(Math.abs(A[i-1]-A[i+1])+Math.abs(A[i-w]-A[i+w])>90)e=1;
+  if(e>0){const k=i*4;o[k]=o[k]*(1-e)+46*e;o[k+1]=o[k+1]*(1-e)+32*e;o[k+2]=o[k+2]*(1-e)+28*e;o[k+3]=Math.max(o[k+3],255*e)}}
+ x.putImageData(new ImageData(o,w,h),0,0);return cv}
+async function composePage(id,pic){const b=BOOKS[id],W2=1240,H2=1754,cv=document.createElement('canvas');cv.width=W2;cv.height=H2;const g=cv.getContext('2d');
+ try{await Promise.all([document.fonts.load('800 64px "Baloo 2"'),document.fonts.load('700 34px Nunito'),document.fonts.load('800 34px Nunito')])}catch(e){}
+ g.fillStyle='#fbf6ea';g.fillRect(0,0,W2,H2);g.strokeStyle=b.c;g.lineWidth=10;rr(g,30,30,W2-60,H2-60,40);g.stroke();
+ g.fillStyle=b.c;g.font='800 30px Nunito, sans-serif';g.fillText(`${b.vol} · ${b.title}`,80,110);
+ g.fillStyle='#2b1b4d';g.font='800 86px "Baloo 2", sans-serif';g.fillText(b.pageName,74,200);
+ const px=70,py=245,pw=1100,ph=825;g.save();rr(g,px,py,pw,ph,36);g.clip();const sky=g.createLinearGradient(0,py,0,py+ph);sky.addColorStop(0,b.paper[0]);sky.addColorStop(1,b.paper[1]);g.fillStyle=sky;g.fillRect(px,py,pw,ph);
+ g.filter='saturate(1.25)';const k=Math.max(pw/pic.width,ph/pic.height);g.drawImage(pic,px+(pw-pic.width*k)/2,py+(ph-pic.height*k)/2,pic.width*k,pic.height*k);g.filter='none';g.restore();
+ g.lineWidth=6;g.strokeStyle='#2e201c';rr(g,px,py,pw,ph,36);g.stroke();
+ g.fillStyle='#2b1b4d';g.font='700 38px Nunito, sans-serif';let y=wrapText(g,b.text,80,1140,1080,52)+18;
+ const cr=ITEMS[id].filter(i=>i[1]==='c').map(i=>i[2]);g.fillStyle=b.c;g.font='800 38px Nunito, sans-serif';g.fillText('Can you spot…',80,y);y+=54;
+ g.fillStyle='#2b1b4d';g.font='700 34px Nunito, sans-serif';y=wrapText(g,cr.join(', ')+' — and three hidden treasures?',80,y,1080,48);
+ const qs=270,qx=80,qy=H2-80-qs;g.fillStyle='#fff';rr(g,qx-14,qy-14,qs+28,qs+28,18);g.fill();
+ if(window.qrcode){const q=qrcode(0,'M');q.addData(pageURL(id));q.make();const n=q.getModuleCount(),c=qs/n;g.fillStyle='#1b1430';for(let r=0;r<n;r++)for(let cc=0;cc<n;cc++)if(q.isDark(r,cc))g.fillRect(qx+cc*c,qy+r*c,Math.ceil(c),Math.ceil(c))}
+ g.fillStyle='#2b1b4d';g.font='800 46px "Baloo 2", sans-serif';g.fillText('Scan me to step inside!',qx+qs+50,qy+110);
+ g.font='700 28px Nunito, sans-serif';g.fillStyle='#6b5e86';g.fillText('Point a phone camera at the code.',qx+qs+50,qy+160);
+ g.fillStyle=b.c;g.beginPath();g.arc(W2-140,H2-140,62,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.font='800 56px "Baloo 2", sans-serif';g.textAlign='center';g.fillText(String(b.page),W2-140,H2-122);g.textAlign='left';
+ return cv.toDataURL('image/jpeg',.9)}
+async function makePage(id,c){
+ for(const u of c.ups)u(2.5);
+ for(const a of c.agents){if(a.mixer){const ac=a.acts.idle||a.acts.walk;if(ac){ac.play();a.mixer.update(.6);a.act=ac}}}
+ const others=scene.children.filter(o=>o!==c&&o.wid);others.forEach(o=>o.visible=false);
+ const np=[];c.traverse(o=>{if(o.userData.noPrint&&o.visible){o.visible=false;np.push(o)}});
+ const pic=snap();others.forEach(o=>o.visible=true);np.forEach(o=>o.visible=true);
+ const sm=document.createElement('canvas');sm.width=480;sm.height=360;sm.getContext('2d').drawImage(pic,0,0,480,360);PICS[id]=sm.toDataURL('image/jpeg',.85);
+ PAGES[id]=await composePage(id,pic);paintCovers()}
+function paintCovers(){document.querySelectorAll('.book').forEach(bk=>{const id=bk.dataset.id,cv=bk.querySelector('.cover');if(PICS[id]&&!cv.querySelector('img.emb')){const e=cv.querySelector('svg.emb');if(e)e.remove();const im=new Image();im.className='emb';im.alt='';im.src=PICS[id];cv.insertBefore(im,cv.querySelector('.qr'))}})}
+async function prepPages(){if(!initThree())return;await modelsReady;
+ for(const id of Object.keys(BOOKS)){if(PAGES[id])continue;const c=await buildWorld(id,()=>frame());scene.add(c);await makePage(id,c);scene.remove(c);await frame()}}
+function openPage(){if(!W||!PAGES[W.wid])return;$('#pvImg').src=PAGES[W.wid];$('#pvSave').href=PAGES[W.wid];$('#pvSave').download=`pocket-worlds-${W.wid}-page-${BOOKS[W.wid].page}.jpg`;$('#pageView').hidden=false}
+$('#pageBtn').onclick=openPage;$('#pvX').onclick=()=>$('#pageView').hidden=true;
+
+/* ---------- walking creatures (agents) ---------- */
+let uid=0;
+function groundAt(c,x,z){{const r=c.root||c;if(!r.parent)r.updateMatrixWorld(true)}gRay.set(new THREE.Vector3(x,8,z),DOWN);const h=gRay.intersectObjects(c.ground,false)[0];return h?{y:h.point.y,bad:h.object.userData.bad}:{y:0,bad:null}}
+function blocked(c,nx,nz,ox,oz,r){if(Math.abs(nx)>4.15*WS||Math.abs(nz)>4.15*WS)return true;
+ for(const o of c.obst){const dn=Math.hypot(nx-o.x,nz-o.z),d0=Math.hypot(ox-o.x,oz-o.z);if(dn<o.r+r&&dn<d0)return true}return false}
+function freeSpot(c,near){for(let i=0;i<12;i++){const x=(near?near.x:0)+(Math.random()*2-1)*(near?1.5:3.6*WS),z=(near?near.z:0)+(Math.random()*2-1)*(near?1.5:3.6*WS);
+ if(Math.abs(x)<4*WS&&Math.abs(z)<4*WS&&!c.obst.some(o=>Math.hypot(x-o.x,z-o.z)<o.r+.35)&&!groundAt(c,x,z).bad)return{x,z}}return{x:0,z:0}}
+function spawnAgent(c,kind,o={}){
+ const K=KINDS[kind];let model,rig,mixer=null,acts=null;const col=o.col||K.col,acc=o.acc||K.acc;
+ if(GLB[kind]){const g=glbClone(kind,o.col||null,o.acc||null);model=g.holder;rig={body:g.inner,legs:[],tail:[]};mixer=new THREE.AnimationMixer(g.inner);acts={};
+  for(const cl of GLB[kind].anims){const n=cl.name.toLowerCase(),k=/walk/.test(n)?'walk':/run|gallop/.test(n)?'run':/idle/.test(n)?'idle':/eat|bite|attack|peck/.test(n)?'eat':/roar|yell|call/.test(n)?'roar':/jump/.test(n)?'jump':null;if(k&&!acts[k])acts[k]=mixer.clipAction(cl)}}
+ else if(K.simple){const b=K.simple==='hen'?hen(col,acc):cat(col,o.acc?acc:null);model=grp(b);model.scale.setScalar(K.s);rig={body:b,legs:[],tail:[]}}
+ else{model=makeDino(kind,col,acc);rig=model.userData.rig}
+ const top=GLB[kind]?K.h:(new THREE.Box3().setFromObject(model).max.y||1);
+ const w=pickable(model,o.id||('u'+(++uid)),Math.max(.45,top*.42),top*.5);
+ const a={w,kind,K,rig,mixer,acts,act:null,top,name:o.name||K.label,custom:!!o.custom,spec:o.spec||null,x:o.x??0,z:o.z??0,y:0,h:o.h??Math.random()*6,v:0,phase:Math.random()*6,
+  hunger:o.hunger??35+Math.random()*30,happy:60,tgt:null,wait:0,food:null,seek:false,jy:o.jy||0,vy:0,flee:0,fx:0,fz:0,eatT:0,roarT:-9,warn:0,goto:null};
+ w.userData.agent=a;a.y=groundAt(c,a.x,a.z).y;w.position.set(a.x,a.y+a.jy,a.z);w.rotation.y=a.h;(c.root||c).add(w);c.pick.push(w);c.agents.push(a);return a}
+function spawnSwimmer(c,kind,o){const K=KINDS[kind];let m,mixer=null;
+ if(GLB[kind]){const g=glbClone(kind,o.col,o.acc);m=g.holder;mixer=new THREE.AnimationMixer(g.inner);if(GLB[kind].anims[0])mixer.clipAction(GLB[kind].anims[0]).play()}
+ else m=kind==='fish'?at(fish(o.col,o.acc),0,0,0,0,2.2):kind==='turtle'?turtle(o.col):shark(o.col);
+ const w=pickable(m,'u'+(++uid),kind==='fish'?.4:.8,0);w.userData.sw={r:1.4+Math.random()*2.3,h:1+Math.random()*2.8,s:(.3+Math.random()*.35)*(Math.random()<.5?1:-1),p:Math.random()*6,mixer,kind,name:o.name||K.label,spec:o.spec};
+ (c.land||c).add(w);c.pick.push(w);c.swim.push(w);return w}
+function spawnCustom(c,sp,fresh){const K=KINDS[sp.kind];if(!K)return null;
+ if(K.swim)return spawnSwimmer(c,sp.kind,{col:sp.col,acc:sp.acc,name:sp.name,spec:sp});
+ const p=freeSpot(c,fresh&&ctrl.a?ctrl.a:null);return spawnAgent(c,sp.kind,{col:sp.col,acc:sp.acc,name:sp.name,custom:true,spec:sp,x:p.x,z:p.z,jy:fresh?5:0})}
+function removeCustom(w){const c=W,a=w.userData.agent,sp=a?a.spec:w.userData.sw&&w.userData.sw.spec;
+ if(w.parent)w.parent.remove(w);c.pick.splice(c.pick.indexOf(w),1);if(a){c.agents.splice(c.agents.indexOf(a),1);if(ctrl.a===a)stopControl()}else c.swim.splice(c.swim.indexOf(w),1);
+ const L=S.custom[c.wid]||[];const i=L.indexOf(sp);if(i>=0)L.splice(i,1);save()}
+
+function nearFood(c,a,range){let best=null,bd=range;for(const f of c.foods){if(!f.landed||f.diet!==a.K.diet||(f.by&&f.by!==a))continue;const d=Math.hypot(f.x-a.x,f.z-a.z);if(d<bd){bd=d;best=f}}return best}
+function hop(a){if(a.jy<=0.001){a.vy=4.2;a.jy=.001}}
+function stepAgent(c,a,t,dt){
+ const K=a.K,me=ctrl.a===a;let dx=0,dz=0,want=0;
+ a.hunger=Math.min(100,a.hunger+dt*.55);a.happy=Math.max(0,a.happy-dt*.12);
+ if(a.food&&t>=a.eatT)finishEat(c,a);
+ if(a.eatT>t){}
+ else if(me){const j=joy();if(j.m>.08){dx=j.x;dz=j.z;want=j.m;a.goto=null}else if(a.goto){dx=a.goto.x-a.x;dz=a.goto.z-a.z;if(Math.hypot(dx,dz)<.2)a.goto=null;else want=1}
+  const f=nearFood(c,a,.8);if(f)startEat(a,f,t);else{const g=c.foods.find(f=>f.landed&&!f.by&&f.diet!==K.diet&&Math.hypot(f.x-a.x,f.z-a.z)<.8);if(g&&t>a.warn){toast(`${K.label}s eat ${K.diet==='plant'?'plants':'meat'}, not that!`);a.warn=t+2}}}
+ else if(a.flee>t){dx=a.x-a.fx;dz=a.z-a.fz;want=1.4}
+ else{const f=(a.hunger>55||a.seek)?nearFood(c,a,99):null;
+  if(f){dx=f.x-a.x;dz=f.z-a.z;if(Math.hypot(dx,dz)<.7)startEat(a,f,t);else want=.85}
+  else if(t>=a.wait){if(!a.tgt)a.tgt=freeSpot(c,null);dx=a.tgt.x-a.x;dz=a.tgt.z-a.z;if(Math.hypot(dx,dz)<.25){a.tgt=null;a.wait=t+1.5+Math.random()*3.5}else want=.5}}
+ if(want>0&&Math.hypot(dx,dz)>1e-4){let d=Math.atan2(-dz,dx)-a.h;d=Math.atan2(Math.sin(d),Math.cos(d));a.h+=d*Math.min(1,dt*5)}
+ a.v+=(Math.min(want,1.4)-a.v)*Math.min(1,dt*6);
+ if(a.v>.01){const sp=a.v*K.speed*dt,nx=a.x+Math.cos(a.h)*sp,nz=a.z-Math.sin(a.h)*sp,g=groundAt(c,nx,nz);
+  if(g.bad||blocked(c,nx,nz,a.x,a.z,.25)){a.v*=.3;a.tgt=null;a.goto=null;if(g.bad&&me&&t>a.warn){toast(g.bad);hop(a);a.warn=t+1.5}}else{a.x=nx;a.z=nz}}
+ a.y+=(groundAt(c,a.x,a.z).y-a.y)*Math.min(1,dt*10);
+ if(a.jy>0){a.vy-=13*dt;a.jy+=a.vy*dt;if(a.jy<=0){a.jy=0;a.vy=0}}
+ a.w.position.set(a.x,a.y+a.jy,a.z);a.w.rotation.y=a.h;
+ const eat=a.eatT>t,roar=t-a.roarT<1.1,r=a.rig;
+ if(a.mixer){const want2=eat&&a.acts.eat?'eat':roar&&(a.acts.roar||a.acts.eat)?(a.acts.roar?'roar':'eat'):a.jy>0&&a.acts.jump?'jump':a.v>1.05&&a.acts.run?'run':a.v>.12&&a.acts.walk?'walk':'idle',nx=a.acts[want2]||a.acts.idle;
+  if(nx&&nx!==a.act){nx.reset().fadeIn(.25).play();if(a.act)a.act.fadeOut(.25);a.act=nx}if(a.act&&(want2==='walk'||want2==='run'))a.act.timeScale=Math.max(.4,a.v);a.mixer.update(dt);return}
+ a.phase+=dt*(1.5+a.v*K.speed*6);
+ for(const[p,o]of r.legs)p.rotation.z=Math.sin(a.phase+o)*.6*Math.min(a.v,1.2);
+ if(K.simple){r.body.position.y=Math.abs(Math.sin(a.phase))*.05*a.v;r.body.rotation.z=eat?-.35*Math.abs(Math.sin(t*9)):roar?.25:0;return}
+ r.body.position.y=Math.abs(Math.sin(a.phase))*.05*a.v;
+ r.tail.forEach((s,i)=>s.rotation.y=Math.sin(t*2.2-i*.7)*(.08+.12*a.v));
+ r.neck.rotation.z=eat?-.55-Math.sin(t*10)*.08:roar?.3:Math.sin(t*1.3+a.phase*.05)*.05;
+ if(r.jaw)r.jaw.rotation.z=eat?-(.15+Math.abs(Math.sin(t*12))*.25):roar?-.6:0}
+function startEat(a,f,t){a.eatT=t+1.8;a.food=f;f.by=a;a.v=0}
+function finishEat(c,a){const f=a.food;a.food=null;a.seek=false;a.hunger=Math.max(0,a.hunger-60);a.happy=Math.min(100,a.happy+25);hearts(a,3);
+ c.remove(f.m);c.foods.splice(c.foods.indexOf(f),1);if(ctrl.a===a||sel===a)toast(`${a.name}: yum!`)}
+function dropFood(c,x,z,diet){const m=diet==='plant'?grp(...[0,1,2,3].map(i=>{const l=mk(G.cone(.08,.45,4),i%2?'#5fbf3a':'#3e9a3a',Math.cos(i*1.6)*.08,.2,Math.sin(i*1.6)*.08);l.rotation.set(Math.sin(i*1.6)*.5,0,-Math.cos(i*1.6)*.5);return l}),mk(G.ball(.09),'#e53935',0,.08,0))
+ :grp(mk(G.cyl(.035,.035,.42,6),'#f4efe2',0,.08,0),(()=>{const m=mk(G.ball(.15,8,6),'#a3412a',0,.1,.08);m.scale.set(1,.8,1.4);return m})(),mk(G.ball(.05),'#f4efe2',0,.08,-.22));
+ if(diet!=='plant')m.children[0].rotation.x=Math.PI/2;
+ const f={m,x,z,diet,y:groundAt(c,x,z).y,hy:3.2,vy:0,landed:false,by:null};m.position.set(x,f.y+f.hy,z);c.add(m);c.foods.push(f);return f}
+function feed(a){const c=W;let x=a.x+Math.cos(a.h)*1.1,z=a.z-Math.sin(a.h)*1.1;
+ if(Math.abs(x)>4*WS||Math.abs(z)>4*WS||groundAt(c,x,z).bad){const p=freeSpot(c,a);x=p.x;z=p.z}
+ dropFood(c,x,z,a.K.diet);a.seek=true;toast(a.K.diet==='plant'?`Leaves for ${a.name}`:`A snack for ${a.name}`)}
+function hearts(a,n=3){const t0=clock.getElapsedTime();for(let i=0;i<n;i++){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:HEART,transparent:true,depthWrite:false}));s.scale.setScalar(.32);
+ s.position.set(a.x+(Math.random()-.5)*.6,a.y+a.top+.1,a.z+(Math.random()-.5)*.6);s.userData.t0=t0+i*.18;s.visible=false;W.add(s);W.fx.push(s)}}
+let AC;function sound(p){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,len=p>1.5?.45:1.1;
+ const buf=AC.createBuffer(1,Math.floor(AC.sampleRate*len),AC.sampleRate),d=buf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);
+ const n=AC.createBufferSource();n.buffer=buf;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(1100*p,t);lp.frequency.exponentialRampToValueAtTime(220*p,t+len);
+ const o=AC.createOscillator();o.type='sawtooth';o.frequency.setValueAtTime(140*p,t);o.frequency.exponentialRampToValueAtTime(55*p,t+len);const og=AC.createGain();og.gain.value=.4;
+ const g=AC.createGain();g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.55,t+.06);g.gain.exponentialRampToValueAtTime(.001,t+len);
+ n.connect(lp);o.connect(og);og.connect(lp);lp.connect(g);g.connect(AC.destination);n.start(t);o.start(t);n.stop(t+len);o.stop(t+len)}catch(e){}}
+function roar(a){const t=clock.getElapsedTime();sound(a.K.pitch);a.roarT=t;if(a.K.s>.7&&!a.K.simple)view.shake=t;toast(`${a.name}: ${a.K.say}`);a.happy=Math.min(100,a.happy+5);
+ for(const o of W.agents)if(o!==a&&Math.hypot(o.x-a.x,o.z-a.z)<3.5){o.flee=t+1.6;o.fx=a.x;o.fz=a.z;hop(o);o.tgt=null}}
+
+/* ---------- controls: orbit camera, joystick, keys, tap-to-walk ---------- */
+const ctrl={a:null,jx:0,jy:0,k:{}};let sel=null;
+function joy(){const k=ctrl.k,ix=ctrl.jx+((k.ArrowRight||k.d)?1:0)-((k.ArrowLeft||k.a)?1:0),iy=-ctrl.jy+((k.ArrowUp||k.w)?1:0)-((k.ArrowDown||k.s)?1:0);
+ const fx=view.tgt.x-cam.position.x,fz=view.tgt.z-cam.position.z,fl=Math.hypot(fx,fz)||1,Fx=fx/fl,Fz=fz/fl;
+ return{x:Fx*iy-Fz*ix,z:Fz*iy+Fx*ix,m:Math.min(1,Math.hypot(ix,iy))}}
+function bindControls(){const cv=$('#cv'),pts=new Map();let drag=0,p0=0,r0=0;
+ const dist=()=>{const[a,b]=[...pts.values()];return Math.hypot(a.x-b.x,a.y-b.y)||1};
+ cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});touched=true;if(pts.size===1)drag=0;else if(pts.size===2){p0=dist();r0=view.r;drag=99}});
+ cv.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===1){view.th-=dx*.008;view.ph=clamp(view.ph-dy*.006,.3,1.42);drag+=Math.abs(dx)+Math.abs(dy)}else if(pts.size===2)view.r=clamp(r0*p0/dist(),view.fit*.25,view.fit*1.5)});
+ const up=e=>{if(pts.has(e.pointerId)&&pts.size===1&&drag<8)pick(e);pts.delete(e.pointerId)};
+ cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>pts.delete(e.pointerId));
+ cv.addEventListener('wheel',e=>{e.preventDefault();touched=true;view.r=clamp(view.r*(1+e.deltaY*.001),view.fit*.25,view.fit*1.5)},{passive:false});
+ const jz=$('#joy'),kn=$('#knob');let jid=null;
+ const jmove=e=>{const b=jz.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;let x=e.clientX-cx,y=e.clientY-cy;const m=Math.hypot(x,y),R=b.width*.36;if(m>R){x*=R/m;y*=R/m}
+  kn.style.transform=`translate(${x}px,${y}px)`;ctrl.jx=x/R;ctrl.jy=y/R};
+ jz.addEventListener('pointerdown',e=>{jid=e.pointerId;jz.setPointerCapture(jid);jmove(e)});
+ jz.addEventListener('pointermove',e=>{if(e.pointerId===jid)jmove(e)});
+ const jend=e=>{if(e.pointerId!==jid)return;jid=null;ctrl.jx=ctrl.jy=0;kn.style.transform=''};jz.addEventListener('pointerup',jend);jz.addEventListener('pointercancel',jend);
+ const keyName=e=>e.key.length===1?e.key.toLowerCase():e.key;
+ addEventListener('keydown',e=>{if(!ctrl.a||e.target.tagName==='INPUT')return;const k=keyName(e);if(k===' '){hop(ctrl.a);e.preventDefault()}else if(k==='r')roar(ctrl.a);else{ctrl.k[k]=true;if(k.startsWith('Arrow'))e.preventDefault()}});
+ addEventListener('keyup',e=>{ctrl.k[keyName(e)]=false})}
+function pick(e){if(!W)return;const b=$('#cv').getBoundingClientRect();v2.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(v2,cam);
+ for(const h of ray.intersectObjects(W.pick,true)){let o=h.object;while(o&&o.userData.id==null)o=o.parent;if(o&&o.visible&&o.userData.pop==null){hit(o);return}}
+ if(ctrl.a){const g=ray.intersectObjects(W.ground,false)[0];if(g){if(g.object.userData.bad){toast(g.object.userData.bad);return}ctrl.a.goto={x:g.point.x,z:g.point.z}}return}
+ hideCard()}
+function hit(o){const t=clock.getElapsedTime(),id=o.userData.id,key=W.wid+':'+id,it=ITEMS[W.wid].find(i=>i[0]===id),a=o.userData.agent;
+ if(a){if(ctrl.a===a){a.happy=Math.min(100,a.happy+10);hearts(a,2);hop(a);return}hop(a);
+  if(it&&!S.met[key]){S.met[key]=1;save();renderQuest();toast(`${it[2]} added to your sticker book`)}showAgent(a);return}
+ if(o.userData.sw){const u=o.userData.sw;o.userData.hop=t;sel=null;showCard(KINDS[u.kind].label+' · yours',u.name,KINDS[u.kind].fact,[['Release',()=>{removeCustom(o);hideCard();toast(`${u.name} swam away`)}]]);return}
+ if(!it)return;const[,kind,name,fact]=it;const before=done(W.wid);
+ if(kind==='c'){o.userData.hop=t;const first=!S.met[key];S.met[key]=1;showCard(first?'New creature met!':'Creature',name,fact);if(first)toast(`${name} added to your sticker book`)}
+ else{o.userData.pop=t;S.found[key]=1;showCard('Treasure found!',name,fact);toast(`Found: ${name}`)}
+ save();renderQuest();if(!before&&done(W.wid))setTimeout(()=>toast(`${BOOKS[W.wid].title} complete!`),1600)}
+const done=w=>ITEMS[w].every(([id,k])=>(k==='c'?S.met:S.found)[w+':'+id]);
+
+/* ---------- cards, control mode, creator ---------- */
+function showCard(k,n,f,acts=[]){sel=null;$('#cKind').textContent=k;$('#cName').textContent=n;$('#cFact').textContent=f;$('#cStats').innerHTML='';
+ const box=$('#cActs');box.innerHTML='';for(const[l,fn,cls]of acts){const b=document.createElement('button');b.className='btn '+(cls||'');b.textContent=l;b.onclick=fn;box.appendChild(b)}$('#card').hidden=false}
+function statHTML(a){const bar=(l,v,c)=>`<div class="stat"><span>${l}</span><i><b style="width:${Math.round(v)}%;background:${c}"></b></i></div>`;return bar('Full',100-a.hunger,'#7cc45a')+bar('Happy',a.happy,'#ff5a5f')}
+function showAgent(a){const acts=[['Control',()=>startControl(a),'hot'],['Feed',()=>{feed(a)}],[a.K.diet&&a.K.simple?'Call':'Roar',()=>roar(a)]];
+ if(a.custom)acts.push(['Release',()=>{removeCustom(a.w);hideCard();toast(`${a.name} went home`)},'dark']);
+ showCard(a.K.label+(a.custom?' · yours':''),a.name,a.K.fact+(a.K.diet?` Eats ${a.K.diet==='plant'?'plants':'meat'}.`:''),acts);sel=a;$('#cStats').innerHTML=statHTML(a)}
+function hideCard(){$('#card').hidden=true;sel=null}
+$('#cardX').onclick=hideCard;
+function startControl(a){ctrl.a=a;hideCard();$('#make').hidden=true;$('#ctl').hidden=false;$('#hudB').hidden=true;$('#ctlName').textContent=a.name;$('#cRoar').textContent=a.K.simple?'Call':'Roar';
+ view.r=Math.min(view.r,view.fit*.5);touched=true;a.goto=null;a.tgt=null}
+function stopControl(){if(!ctrl.a)return;ctrl.a=null;ctrl.jx=ctrl.jy=0;$('#ctl').hidden=true;$('#hudB').hidden=false;view.r=Math.max(view.r,view.fit*.8)}
+$('#cRoar').onclick=()=>ctrl.a&&roar(ctrl.a);$('#cFeed').onclick=()=>ctrl.a&&feed(ctrl.a);$('#cJump').onclick=()=>ctrl.a&&hop(ctrl.a);$('#cDone').onclick=stopControl;
+
+const mk2={kind:null,col:null,acc:null};
+function openMaker(){const w=W.wid,L=SPECIES[w];if(!L.includes(mk2.kind)){mk2.kind=L[0];mk2.col=KINDS[L[0]].col;mk2.acc=KINDS[L[0]].acc}
+ $('#mkKind').innerHTML=L.map(k=>`<button data-k="${k}" class="${k===mk2.kind?'on':''}">${KINDS[k].label}</button>`).join('');
+ $('#mkCol').innerHTML=COLS.map(c=>`<button data-c="${c}" class="${c===mk2.col?'on':''}" style="background:${c}" aria-label="Colour ${c}"></button>`).join('');
+ $('#mkAcc').innerHTML=ACCS.map(c=>`<button data-c="${c}" class="${c===mk2.acc?'on':''}" style="background:${c}" aria-label="Pattern ${c}"></button>`).join('');
+ const n=(S.custom[w]||[]).length;$('#mkPrev').innerHTML=`<i style="background:linear-gradient(135deg,${mk2.col} 60%,${mk2.acc} 60%)"></i><span>${esc(KINDS[mk2.kind].label)} · ${n}/8 of your creatures on this page</span>`;
+ hideCard();$('#make').hidden=false}
+$('#addBtn').onclick=openMaker;$('#makeX').onclick=()=>$('#make').hidden=true;
+$('#mkKind').onclick=e=>{const b=e.target.closest('button');if(!b)return;mk2.kind=b.dataset.k;mk2.col=KINDS[mk2.kind].col;mk2.acc=KINDS[mk2.kind].acc;openMaker()};
+$('#mkCol').onclick=e=>{const b=e.target.closest('button');if(b){mk2.col=b.dataset.c;openMaker()}};
+$('#mkAcc').onclick=e=>{const b=e.target.closest('button');if(b){mk2.acc=b.dataset.c;openMaker()}};
+$('#mkGo').onclick=()=>{const w=W.wid,L=S.custom[w]=S.custom[w]||[];if(L.length>=8){toast('This page is full — release one first');return}
+ const name=$('#mkName').value.trim().slice(0,14)||KINDS[mk2.kind].label;const sp={kind:mk2.kind,col:mk2.col,acc:mk2.acc,name};L.push(sp);save();
+ const r=spawnCustom(W,sp,true);$('#make').hidden=true;$('#mkName').value='';toast(`${name} has arrived!`);
+ if(r&&r.K)setTimeout(()=>startControl(r),700)};
+$('#mkClear').onclick=()=>{const mine=W.pick.filter(p=>(p.userData.agent&&p.userData.agent.custom)||(p.userData.sw));mine.forEach(removeCustom);S.custom[W.wid]=[];save();openMaker();toast('Your creatures went home')};
+
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2200)}
+
+function renderQuest(){const w=W.wid,L=ITEMS[w],cr=L.filter(i=>i[1]==='c'),fd=L.filter(i=>i[1]==='f');
+ const m=cr.filter(i=>S.met[w+':'+i[0]]).length,f=fd.filter(i=>S.found[w+':'+i[0]]).length;
+ const row=(l,n)=>`<div class="qrow"><span>${l}</span><div class="bar2"><i style="width:${n/3*100}%"></i></div><b>${n}/3</b></div>`;
+ $('#quest').innerHTML=row('Creatures',m)+row('Treasures',f)+`<div class="chips">${L.map(([id,k,n])=>{const g=(k==='c'?S.met:S.found)[w+':'+id];return `<span class="${g?'got':''}">${g?esc(n):'?'}</span>`}).join('')}</div>`;
+ const tot=Object.keys(S.met).length+Object.keys(S.found).length;$('#stickCount').textContent=`${tot}/${TOTAL}`}
+
+/* hint beacons */
+const beams=[];
+$('#hint').onclick=()=>{if(!W)return;const left=W.pick.filter(p=>{const it=ITEMS[W.wid].find(i=>i[0]===p.userData.id);return p.visible&&it&&it[1]==='f'});
+ if(!left.length){toast('All treasures found here!');return}
+ for(const p of left){const m=new THREE.Mesh(new THREE.CylinderGeometry(.28,.28,5,12,1,true),new THREE.MeshBasicMaterial({color:'#ffe066',transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));
+  p.getWorldPosition(m.position);m.position.y+=2.5;m.userData.t0=clock.getElapsedTime();scene.add(m);beams.push(m)}toast(`${left.length} treasure${left.length>1?'s':''} still hidden`)};
+
+/* ---------- main loop ---------- */
+let last=0,statT=0;
+function loop(){requestAnimationFrame(loop);if(!running||!W)return;const t=clock.getElapsedTime(),dt=Math.min(.05,t-last);last=t;
+ if(W.userData.pop0!=null){const k=Math.min(1,(t-W.userData.pop0)/1.2),c1=1.70158,e=1+(c1+1)*Math.pow(k-1,3)+c1*Math.pow(k-1,2);W.land.scale.y=WS*Math.max(.02,e);
+  if(k>=1){W.userData.pop0=null;for(const a of W.agents){a.w.visible=true;a.jy=1.4;a.vy=0}}}
+ for(const u of W.ups)u(t);
+ for(const a of W.agents)stepAgent(W,a,t,dt);
+ for(const f of W.foods){if(!f.landed){f.vy-=12*dt;f.hy+=f.vy*dt;if(f.hy<=0){f.hy=0;f.landed=true}}f.m.position.y=f.y+f.hy;if(f.by){const k=clamp((f.by.eatT-t)/1.8,0,1);f.m.scale.setScalar(.3+.7*k)}}
+ for(let i=W.fx.length-1;i>=0;i--){const s=W.fx[i],k=(t-s.userData.t0)/1.2;if(k<0)continue;s.visible=true;if(k>=1){W.remove(s);W.fx.splice(i,1)}else{s.position.y+=dt*.9;s.material.opacity=1-k}}
+ for(const o of W.pick){const u=o.userData;if(u.agent)continue;const inner=o.children[0];
+  if(u.hop!=null){const k=(t-u.hop)/.6;if(k>=1){u.hop=null;inner.position.y=0}else inner.position.y=Math.sin(k*Math.PI)*.45}
+  if(u.pop!=null){const k=(t-u.pop)/1;if(k>=1){o.visible=false;u.pop=null;inner.scale.setScalar(1);inner.position.y=0}else{inner.position.y=k*1.2;inner.rotation.y=k*10;inner.scale.setScalar(Math.max(.001,k<.5?1+k*.6:1.3*(1-(k-.5)*2)))}}}
+ for(let i=beams.length-1;i>=0;i--){const b=beams[i],k=(t-b.userData.t0)/3;if(k>=1){scene.remove(b);beams.splice(i,1)}else b.material.opacity=.55*Math.sin(k*Math.PI)*(.7+.3*Math.sin(t*8))}
+ if(t-statT>.3){statT=t;if(sel&&!$('#card').hidden)$('#cStats').innerHTML=statHTML(sel);if(ctrl.a)$('#ctlStats').innerHTML=statHTML(ctrl.a)}
+ const ca=ctrl.a;const gx=ca?ca.x:0,gy=ca?ca.y+.7:.5,gz=ca?ca.z:0,k=Math.min(1,dt*4);view.tgt.x+=(gx-view.tgt.x)*k;view.tgt.y+=(gy-view.tgt.y)*k;view.tgt.z+=(gz-view.tgt.z)*k;
+ if(!touched)view.th+=.0016;placeCam(t);R.render(scene,cam)}
+
+/* ---------- modes: Scan & Play / Live AR ---------- */
+let stream=null;
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};
+function setMode(m){document.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));const st=$('#stage');
+ if(m==='play'){stopAR();st.className='';st.style.background=BOOKS[W.wid].sky;catcher.visible=false;$('#arNote').hidden=true;return}
+ st.style.background='#111';catcher.visible=true;view.ph=.82;startAR()}
+async function startAR(){const st=$('#stage');st.className='ar paper';$('#arNote').hidden=false;$('#arMsg').textContent='Starting the camera…';
+ try{if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw 0;
+  stream=await Promise.race([navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false}),wait(3000).then(()=>{throw 0})]);
+  const v=$('#cam');v.srcObject=stream;await v.play();st.className='ar cam';$('#arNote').hidden=true}
+ catch(e){if(!$('#photo').src)$('#arMsg').textContent='Camera is blocked in this preview, so the world sits on a sample page. Snap a photo of a real page to see it on your book.';else{st.className='ar photo';$('#arNote').hidden=true}}}
+function stopAR(){if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}}
+$('#photoIn').onchange=e=>{const f=e.target.files[0];if(!f)return;const img=$('#photo');if(img.src)URL.revokeObjectURL(img.src);img.src=URL.createObjectURL(f);$('#stage').className='ar photo';$('#arNote').hidden=true;toast('Page photo loaded')};
+
+/* ---------- sticker book ---------- */
+function renderStickers(){$('#stickBody').innerHTML=Object.entries(ITEMS).map(([w,L])=>{const mine=S.custom[w]||[];return `<h3>${BOOKS[w].title}</h3><div class="sgrid">${L.map(([id,k,n])=>{const g=(k==='c'?S.met:S.found)[w+':'+id];
+ return `<div class="st ${g?'got':''}" style="--c:${COL[w]}"><i>${g?esc(n[0]):'?'}</i>${g?esc(n):(k==='c'?'Creature':'Treasure')}</div>`}).join('')}${mine.map(sp=>`<div class="st got" style="--c:${esc(sp.col)}"><i>${esc((sp.name||'?')[0])}</i>${esc(sp.name)}<br><small>${esc(KINDS[sp.kind]?KINDS[sp.kind].label:'')}</small></div>`).join('')}</div>`}).join('')}
+$('#stickBtn').onclick=()=>{renderStickers();$('#stick').hidden=false};
+$('#stickX').onclick=()=>$('#stick').hidden=true;
+$('#stick').onclick=e=>{if(e.target.id==='stick')$('#stick').hidden=true};
+$('#reset').onclick=()=>{S={met:{},found:{},custom:{}};save();renderStickers();if(W){W.pick.filter(p=>(p.userData.agent&&p.userData.agent.custom)||p.userData.sw).forEach(p=>{if(p.parent)p.parent.remove(p)});{const kp=W.pick.filter(p=>!((p.userData.agent&&p.userData.agent.custom)||p.userData.sw)),ka=W.agents.filter(a=>!a.custom);W.pick.length=0;W.pick.push(...kp);W.agents.length=0;W.agents.push(...ka);W.swim.length=0}stopControl();W.pick.forEach(p=>p.visible=true);renderQuest()}$('#stickCount').textContent=`0/${TOTAL}`};
+{const tot=Object.keys(S.met).length+Object.keys(S.found).length;$('#stickCount').textContent=`${tot}/${TOTAL}`}
+
+/* QR deep link: a printed code opens …#dino, #village or #reef */
+addEventListener('load',()=>{if(window.THREE)pagesTask=prepPages().catch(e=>showErr('Book pages: '+e.message))});
+const fromHash=()=>{const h=location.hash.slice(1);if(BOOKS[h]&&!busy)startScan(h)};
+addEventListener('hashchange',fromHash);fromHash();
+}
+</script>
+</body></html>
